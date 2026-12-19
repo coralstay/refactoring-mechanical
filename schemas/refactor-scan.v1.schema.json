@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coralstay.dev/schemas/refactor-scan.v1.schema.json",
+  "title": "Refactor Selector Repository Scan Record (v1)",
+  "description": "Deterministic static repository profile emitted by refactor-selector scan.",
+  "type": "object",
+  "required": [
+    "repo_path",
+    "repo_name",
+    "languages",
+    "total_files",
+    "total_lines",
+    "test_safety",
+    "git_hotspots",
+    "signals",
+    "database_signals"
+  ],
+  "properties": {
+    "repo_path": { "type": "string", "minLength": 1 },
+    "repo_name": { "type": "string", "minLength": 1 },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["language_id", "file_count", "line_count"],
+        "properties": {
+          "language_id": { "type": "string" },
+          "file_count": { "type": "integer", "minimum": 0 },
+          "line_count": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "total_files": { "type": "integer", "minimum": 0 },
+    "total_lines": { "type": "integer", "minimum": 0 },
+    "test_safety": {
+      "type": "object",
+      "required": ["has_tests", "test_file_count", "safety_level"],
+      "properties": {
+        "has_tests": { "type": "boolean" },
+        "test_file_count": { "type": "integer", "minimum": 0 },
+        "safety_level": { "type": "string", "enum": ["NONE", "BASIC", "ESTABLISHED"] }
+      }
+    },
+    "git_hotspots": { "type": "array", "items": { "type": "object" } },
+    "signals": { "type": "array", "items": { "type": "object" } },
+    "database_signals": { "type": "object" }
+  },
+  "additionalProperties": true
+}

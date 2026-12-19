@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coralstay.dev/schemas/refactor-selection.v1.schema.json",
+  "title": "Refactor Selector Strategy Decision Record (v1)",
+  "description": "Deterministic ranked strategy candidate with prerequisites, gates, and evidence.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "tier",
+    "languages",
+    "eligibility",
+    "priority_score",
+    "prerequisites",
+    "verification_gates",
+    "target_files",
+    "evidence"
+  ],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[A-Z]+-[0-9]{2}$" },
+    "name": { "type": "string", "minLength": 1 },
+    "tier": { "type": "string", "enum": ["safety-net", "hygiene", "structural", "database"] },
+    "languages": { "type": "array", "items": { "type": "string" } },
+    "eligibility": {
+      "type": "string",
+      "enum": ["RECOMMENDED", "BLOCKED_BY_PREREQUISITE", "NOT_APPLICABLE"]
+    },
+    "priority_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "prerequisites": { "type": "array", "items": { "type": "string" } },
+    "verification_gates": { "type": "array", "items": { "type": "string" } },
+    "target_files": { "type": "array", "items": { "type": "string" } },
+    "evidence": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": true
+}

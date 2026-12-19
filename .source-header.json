@@ -1,0 +1,20 @@
+{
+  "include": [
+    "refactor-selector.py",
+    "pyproject.toml",
+    "refactor_selector/**",
+    "tests/**",
+    "docs/**",
+    "references/README.md",
+    "README.md"
+  ],
+  "exclude": [
+    "docs/docsync/facts.v1.json",
+    "docs/docsync/evidence.v1.json",
+    "docs/.legacy/**",
+    "references/cli-standards/**",
+    "references/schemas/**",
+    "references/templates/**",
+    "references/workspace/**"
+  ]
+}

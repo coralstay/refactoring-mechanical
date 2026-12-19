@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coralstay.dev/schemas/refactor-advisor.v1.schema.json",
+  "title": "Refactor Selector LLM Advisor Response (v1)",
+  "description": "Strict JSON contract returned by an external Large Language Model advisor or coding agent over stdin/stdout pipe.",
+  "type": "object",
+  "required": ["schema_version", "selected_strategies", "rejected_strategies"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "advisor_name": { "type": "string", "minLength": 1 },
+    "selected_strategies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "rationale", "proposed_steps"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Z]+-[0-9]{2}$" },
+          "rationale": { "type": "string", "minLength": 1 },
+          "proposed_names": { "type": "array", "items": { "type": "string" } },
+          "proposed_steps": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "rejected_strategies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "reason"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Z]+-[0-9]{2}$" },
+          "reason": { "type": "string", "minLength": 1 }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
