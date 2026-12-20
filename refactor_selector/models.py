@@ -136,6 +136,7 @@ class RepoScanResult:
     is_git_repo: bool
     head_commit: str
     languages: tuple[LanguageProfile, ...]
+    detected_frameworks: tuple[str, ...]
     total_files: int
     total_lines: int
     test_safety: TestSafety
@@ -152,6 +153,7 @@ class RepoScanResult:
             "is_git_repo": self.is_git_repo,
             "head_commit": self.head_commit,
             "languages": [item.to_dict() for item in self.languages],
+            "detected_frameworks": list(self.detected_frameworks),
             "total_files": self.total_files,
             "total_lines": self.total_lines,
             "test_safety": self.test_safety.to_dict(),
@@ -177,6 +179,7 @@ class StrategySpec:
     recommended_tools: tuple[str, ...]
     verification_gates: tuple[str, ...]
     references: tuple[str, ...]
+    required_frameworks: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to deterministic dictionary."""
@@ -185,6 +188,7 @@ class StrategySpec:
             "name": self.name,
             "tier": self.tier,
             "languages": list(self.languages),
+            "required_frameworks": list(self.required_frameworks),
             "requires_tests": self.requires_tests,
             "behavior_preservation": self.behavior_preservation,
             "summary": self.summary,

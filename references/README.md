@@ -30,21 +30,25 @@ updated_date: '2026-12-20'
 | **계약 점검 체크리스트** | [`templates/cli-contract-checklist-template.md`](templates/cli-contract-checklist-template.md) | `coralstay/engineering-baselines` | 신규 명령줄 도구 배포·`~/githubs/bin` 등록 전 점검표 |
 | **전역 허브 보안 경계** | [`workspace/bin-security-boundary.md`](workspace/bin-security-boundary.md) | `coralstay/bin` | 단일 허브 불변식(`R1`·`R2`), OS 명령 충돌 차단, 도메인 분리 |
 
-## 2. 독트리(`freeride`) 전수 조사 기반 1차 지원 언어 및 리팩토링 출처
+## 2. 독트리(`freeride`) 및 실전 배포 서비스 기반 1차 지원 13개 언어군 · 8개 프레임워크
 
-`freeride/doctree/config/category_tree.yaml`, `freeride/*/.doctree-track.yaml`, `freeride/doctree/docs/VERIFIED_LIBRARY_CATALOG.md`, `freeride/references/registry.yaml` 및 신규 추가된 `freeride/databases/docs/database-table-refactoring.md`에서 식별한 리팩토링 대상 9개 언어군과 근거 정본입니다.
+`freeride` 독트리 전수 트랙·신규 데이터베이스 테이블 리팩토링 정본(`freeride/databases/docs/database-table-refactoring.md`)과 실제 워크스페이스 서비스(`toy-project/settlebook`, `toy-project/pdf-flow-server`, `toy-project/pdf-flow-markdown`, `enclave-ssh-queue`, `infra-cost-radar`, `cli-showcase`) 및 `Blazor` 스택을 반영한 13개 언어군 매핑입니다.
 
-| 언어군 (`language_id`) | 확장자 · 대상 | 독트리 트랙 및 근거 문헌 | 연계 정적 · 검증 도구 |
+| 언어군 (`language_id`) | 확장자 · 대상 | 독트리 트랙 · 실전 서비스 근거 | 연계 정적 · 검증 도구 |
 | :--- | :--- | :--- | :--- |
-| **`python`** | `.py`, `.pyi` | `handcrafted-python`, `coding-style-refactoring-principles` (*Fluent Python*, *PEP 8/257/484/517*, *리팩터링 2판*, *Tidy First?*) | `ruff`, `vulture`, `unittest`/`pytest`, `mut-audit` |
-| **`c`** | `.c`, `.h` | `handcrafted-cpp`, `networking` (*전문가를 위한 C*, *TLPI 1/2*, *ARM 리눅스 커널*, `ISO/IEC 9899`) | `clang-tidy`, `clang-format`, `cppcheck` |
-| **`cpp`** | `.cpp`, `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx` | `handcrafted-cpp`, `coding-style-refactoring-principles` (*A Tour of C++*, *C++17 STL*, *전문가를 위한 C++*, `ISO/IEC 14882`) | `clang-tidy`, `clang-format`, `googletest` |
-| **`java`** | `.java` | `handcrafted-java`, `coding-style-refactoring-principles` (*이펙티브 자바 3판*, *모던 자바 인 액션*, *자바로 배우는 리팩토링 입문*, *JUnit in Action 3판*, *Spring/JPA*) | `openrewrite`, `spotless`, `checkstyle`, `junit5` |
-| **`kotlin`** | `.kt`, `.kts` | `handcrafted-java` (*Atomic Kotlin*, *이펙티브 코틀린*, `Kotlin Language Specification`) | `ktlint`, `detekt`, `gradle` |
-| **`javascript-typescript`** | `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs` | `handcrafted-ts`, `coding-style-refactoring-principles`, `databases` (*모던 자바스크립트 Deep Dive*, *이펙티브 타입스크립트*, *리팩터링 2판*, `ECMA-262`) | `tsc`, `eslint`, `biome`, `jscodeshift` |
-| **`sql-database`** | `.sql`, 마이그레이션(`migrations/`, `flyway/`, `liquibase/`, `alembic/`, `prisma/`) | `databases` 18종(*SQL 안티패턴*, *SQL 쿡북*, *Oracle 성능 고도화*, *MySQL 8.0*) + **`freeride/databases/docs/database-table-refactoring.md`** (*Refactoring Databases* ISBN `9780321293534`, *Parallel Change*, PostgreSQL/MySQL Online DDL) | `sqlfluff`, `squawk`, `pgroll`, `gh-ost`, `flyway` |
-| **`shell`** | `.sh`, `.bash`, `.zsh` | `cloud-devops`, `handcrafted-cpp`, `networking`, `software-architecture` (*Efficient Linux at the Command Line*, `POSIX.1-2024`) | `shellcheck`, `shfmt`, `bats`, `shellspec` |
-| **`iac-config`** | `.tf`, `.tfvars`, `.hcl`, CI/Kubernetes `.yaml`/`.yml` | `cloud-devops`, `software-architecture` (*Kubernetes*, *Docker*, *Terraform*, *AWS Well-Architected*) | `terraform fmt`, `tflint`, `actionlint`, `kubeconform`, `checkov` |
+| **`python`** | `.py`, `.pyi` | `handcrafted-python`, `pdf-flow-server`(FastAPI·Alembic), `pdf-flow-markdown` | `ruff`, `vulture`, `pytest`, `unittest` |
+| **`c`** | `.c`, `.h` | `handcrafted-cpp`, `networking`, `ebpf-wire-to-code-tracer` | `clang-tidy`, `clang-format`, `cppcheck` |
+| **`cpp`** | `.cpp`, `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx` | `handcrafted-cpp`, `coding-style-refactoring-principles` | `clang-tidy`, `clang-format`, `googletest` |
+| **`java`** | `.java` | `handcrafted-java`, `settlebook`(Spring Boot), `pg-orm-boundary-lab` | `openrewrite`, `spotless`, `checkstyle`, `junit5` |
+| **`kotlin`** | `.kt`, `.kts` | `handcrafted-java`, `settlebook`, `pg-orm-boundary-lab` | `ktlint`, `detekt`, `gradle` |
+| **`javascript`** | `.js`, `.jsx`, `.mjs`, `.cjs` | `handcrafted-ts`, `cli-showcase`, `settlebook` | `eslint`, `biome`, `vitest`, `jscodeshift` |
+| **`typescript`** | `.ts`, `.tsx`, `.mts`, `.cts` | `handcrafted-ts`, `settlebook`(React 19·Next.js 16), `pdf-flow-server`(React 19·Vite) | `tsc`, `eslint`, `biome`, `vitest`, `playwright` |
+| **`html-css`** | `.html`, `.htm`, `.css`, `.scss`, `.sass`, `.less` | `cli-showcase`, `settlebook`(Tailwind CSS), `pdf-flow-server` | `stylelint`, `prettier`, `htmlhint`, `playwright` |
+| **`csharp-blazor`** | `.cs`, `.razor`, `.cshtml`, `.csproj` | Blazor 컴포넌트/코드비하인드 및 .NET 서비스 대상 | `dotnet-format`, `roslyn-analyzers`, `bunit`, `xunit` |
+| **`swift`** | `.swift`, `Package.swift` | `enclave-ssh-queue`(Swift 6), `infra-cost-radar`(Swift 6) | `swiftformat`, `swiftlint`, `swift-test` |
+| **`sql-database`** | `.sql`, SQL/Alembic/Flyway 마이그레이션 | `databases` 18종 + **`freeride/databases/docs/database-table-refactoring.md`**, `settlebook`, `pdf-flow-server`, `pg-orm-boundary-lab` | `sqlfluff`, `squawk`, `pgroll`, `gh-ost`, `flyway`, `alembic` |
+| **`shell`** | `.sh`, `.bash`, `.zsh` | `cloud-devops`, `handcrafted-cpp`, `networking`, `software-architecture` | `shellcheck`, `shfmt`, `bats`, `shellspec` |
+| **`iac-config`** | `.tf`, `.tfvars`, `.hcl`, `Dockerfile`, CI/Kubernetes `.yaml`/`.yml` | `cloud-devops`, `settlebook`, `pdf-flow-server` | `terraform`, `tflint`, `actionlint`, `kubeconform`, `checkov` |
 
 ## 3. 공통 리팩토링 원칙 원전 (`freeride/coding-style-refactoring-principles`)
 

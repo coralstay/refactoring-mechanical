@@ -78,13 +78,14 @@ class TestCliContract(unittest.TestCase):
             self.assertIn(key, data)
         self.assertEqual(data["schema_version"], 1)
         self.assertEqual(data["tool"], "refactor-selector")
-        self.assertEqual(data["summary"]["supported_languages"], 9)
-        self.assertEqual(data["summary"]["strategies"], 20)
+        self.assertEqual(data["summary"]["supported_languages"], 13)
+        self.assertEqual(data["summary"]["supported_frameworks"], 8)
+        self.assertEqual(data["summary"]["strategies"], 26)
 
         nd = self._run("catalog", "--format", "ndjson")
         self.assertEqual(nd.returncode, 0)
         lines = [line for line in nd.stdout.splitlines() if line.strip()]
-        self.assertEqual(len(lines), 20)
+        self.assertEqual(len(lines), 26)
         first = json.loads(lines[0])
         self.assertEqual(first["schema_version"], 1)
         self.assertEqual(first["tool"], "refactor-selector")

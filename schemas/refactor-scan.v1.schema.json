@@ -8,6 +8,7 @@
     "repo_path",
     "repo_name",
     "languages",
+    "detected_frameworks",
     "total_files",
     "total_lines",
     "test_safety",

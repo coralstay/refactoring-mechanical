@@ -19,7 +19,13 @@ from __future__ import annotations
 import json
 import unittest
 
-from refactor_selector.catalog import STRATEGIES, SUPPORTED_LANGUAGES, list_strategies, strategy_map
+from refactor_selector.catalog import (
+    STRATEGIES,
+    SUPPORTED_FRAMEWORKS,
+    SUPPORTED_LANGUAGES,
+    list_strategies,
+    strategy_map,
+)
 from refactor_selector.models import (
     DatabaseSignals,
     FileSignal,
@@ -32,9 +38,10 @@ from refactor_selector.selector import build_advisor_packet, select_strategies
 
 
 class TestCatalogAndSelector(unittest.TestCase):
-    def test_catalog_covers_all_nine_doctree_languages_and_unique_ids(self) -> None:
-        self.assertEqual(len(SUPPORTED_LANGUAGES), 9)
-        self.assertEqual(len(STRATEGIES), 20)
+    def test_catalog_covers_all_thirteen_languages_and_twenty_six_strategies(self) -> None:
+        self.assertEqual(len(SUPPORTED_LANGUAGES), 13)
+        self.assertEqual(len(SUPPORTED_FRAMEWORKS), 8)
+        self.assertEqual(len(STRATEGIES), 26)
         mapping = strategy_map()
         self.assertEqual(len(mapping), len(STRATEGIES))
 
@@ -58,6 +65,7 @@ class TestCatalogAndSelector(unittest.TestCase):
                 LanguageProfile("python", 3, 720, ("app.py",)),
                 LanguageProfile("sql-database", 2, 120, ("schema.sql",)),
             ),
+            detected_frameworks=(),
             total_files=5,
             total_lines=840,
             test_safety=TestSafety(False, 0, (), "NONE"),
@@ -106,6 +114,7 @@ class TestCatalogAndSelector(unittest.TestCase):
             is_git_repo=True,
             head_commit="111222333444",
             languages=(LanguageProfile("sql-database", 4, 240, ("migrations/V2__rename.sql",)),),
+            detected_frameworks=(),
             total_files=4,
             total_lines=240,
             test_safety=TestSafety(True, 6, ("pytest",), "ESTABLISHED"),

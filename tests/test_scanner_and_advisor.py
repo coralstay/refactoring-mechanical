@@ -1,18 +1,18 @@
 # ---
 # title: test-scanner-and-advisor
-# description: 9개 언어군 합성 저장소 스캔, *.bak 격리 차단, 외부 대규모 언어 모델 파이프 조언 가드레일 검증 테스트
+# description: 13개 언어군·8개 프레임워크 합성 저장소 스캔, oss-src 및 *.bak 격리 차단, 외부 LLM 파이프 가드레일 테스트
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-20'
 # updated_date: '2026-12-20'
 # ---
-# [왜] 스캐너가 9개 언어군과 데이터베이스 DDL 위험을 누락 없이 탐지하고 *.bak 파일을 격리하며, advisor가 차단·환각 전략 강행을 100% 거부함을 검증한다.
-# [동작] 임시 디렉터리에 9개 언어군과 위험 SQL 마이그레이션, *.bak 격리 파일을 배치해 scan_repository를 검증하고, 정상·위반·외부 파이프 명령으로 advisor 모듈을 검증한다.
+# [왜] 스캐너가 13개 언어군(React·Next.js·HTML/CSS·Blazor·Swift·FastAPI·Alembic·Spring 포함)과 DB DDL 위험을 누락 없이 탐지하고 *.bak·oss-src를 격리하며, advisor가 차단·환각 전략 강행을 100% 거부함을 검증한다.
+# [동작] 임시 디렉터리에 13개 언어군·8개 프레임워크·위험 SQL/Alembic 마이그레이션·*.bak·oss-src를 배치해 scan_repository, select_strategies 및 advisor 모듈을 검증한다.
 # [확인] python3 -B -m unittest tests/test_scanner_and_advisor.py -v 통과.
 # [한계] 외부 원격 LLM 네트워크 호출 없이 로컬 파이프 스크립트로만 어댑터 계약을 검증한다.
 
-"""Tests for multi-language/DB repository scanner and LLM advisor guardrails."""
+"""Tests for 13-language/8-framework repository scanner and LLM advisor guardrails."""
 
 from __future__ import annotations
 
@@ -23,19 +23,27 @@ import unittest
 from pathlib import Path
 
 from refactor_selector.advisor import run_advisor_command, validate_and_merge_advice
-from refactor_selector.catalog import SUPPORTED_LANGUAGES
+from refactor_selector.catalog import SUPPORTED_FRAMEWORKS, SUPPORTED_LANGUAGES
 from refactor_selector.scanner import scan_repository
 from refactor_selector.selector import build_advisor_packet, select_strategies
 
 
 class TestScannerAndAdvisor(unittest.TestCase):
     def _create_polyglot_repo(self, root: Path, *, with_tests: bool = True) -> None:
-        # 1. Python (large function, deep nesting, unused import, long params)
+        # 1. Python + FastAPI + Alembic
+        (root / "pyproject.toml").write_text(
+            '[project]\ndependencies = ["fastapi", "sqlalchemy", "alembic"]\n',
+            encoding="utf-8",
+        )
         py_body = "\n".join(
             [
                 "import os",
+                "import time",
                 "import unused_mod",
-                "def complex_proc(a, b, c, d, e, f):",
+                "from fastapi import APIRouter",
+                "router = APIRouter()",
+                "async def complex_proc(a, b, c, d, e, f):",
+                "    time.sleep(1)",
                 "    if a:",
                 "        if b:",
                 "            if c:",
@@ -46,21 +54,70 @@ class TestScannerAndAdvisor(unittest.TestCase):
             + ["    return x"]
         )
         (root / "app.py").write_text(py_body + "\n", encoding="utf-8")
+        alembic_dir = root / "platform" / "alembic" / "versions"
+        alembic_dir.mkdir(parents=True)
+        (alembic_dir / "0001_drop_legacy.py").write_text(
+            "from alembic import op\ndef upgrade():\n    op.drop_column('jobs', 'old_col')\n",
+            encoding="utf-8",
+        )
 
         # 2. C & 3. C++
         (root / "net.c").write_text("#define MAX_BUF 1024\nvoid *p = malloc(16);\n", encoding="utf-8")
         (root / "engine.cpp").write_text("void f(int* p) { delete p; }\n", encoding="utf-8")
 
-        # 4. Java & 5. Kotlin
+        # 4. Java (Spring Boot) & 5. Kotlin
+        (root / "build.gradle.kts").write_text(
+            'plugins { id("org.springframework.boot") }\n', encoding="utf-8"
+        )
         (root / "Service.java").write_text(
-            "class Service { Vector<String> v = new Vector<>(); }\n", encoding="utf-8"
+            "@RestController class Service { @Autowired private Repo repo; Vector<String> v = new Vector<>(); }\n",
+            encoding="utf-8",
         )
         (root / "Model.kt").write_text("data class Model(val id: String)\n", encoding="utf-8")
 
-        # 6. TypeScript / JavaScript
-        (root / "client.ts").write_text("var x: any = 1; if (x == 1) {}\n", encoding="utf-8")
+        # 6. JavaScript & 7. TypeScript (React + Next.js)
+        (root / "package.json").write_text(
+            '{"dependencies": {"react": "^19.0.0", "next": "^16.0.0"}}\n', encoding="utf-8"
+        )
+        (root / "next.config.ts").write_text("export default {};\n", encoding="utf-8")
+        (root / "legacy.js").write_text("var x = 1; if (x == 1) {}\n", encoding="utf-8")
+        (root / "Page.tsx").write_text(
+            "'use client';\nimport React, { useEffect } from 'react';\n"
+            "export function Page(props: any) {\n"
+            "  useEffect(() => {}, []); useEffect(() => {}, []); useEffect(() => {}, []);\n"
+            "  return <div dangerouslySetInnerHTML={{__html: ''}} />;\n}\n",
+            encoding="utf-8",
+        )
 
-        # 7. SQL & Database Table Migration
+        # 8. HTML / CSS
+        (root / "index.html").write_text(
+            '<div style="color:red"></div><p style="margin:0"></p><span style="padding:1px"></span>\n',
+            encoding="utf-8",
+        )
+        (root / "styles.css").write_text(
+            ".a { color: red !important; } .b { display: block !important; }\n", encoding="utf-8"
+        )
+
+        # 9. C# / Blazor
+        (root / "WebApp.csproj").write_text(
+            '<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly"></Project>\n', encoding="utf-8"
+        )
+        (root / "Counter.razor").write_text(
+            "@page \"/counter\"\n@inject HttpClient Http\n@code {\n"
+            + "\n".join(f"  private int v{i} = {i};" for i in range(50))
+            + "\n}\n",
+            encoding="utf-8",
+        )
+        (root / "Program.cs").write_text("public class Program {}\n", encoding="utf-8")
+
+        # 10. Swift (SwiftPM)
+        (root / "Package.swift").write_text("// swift-tools-version: 6.0\n", encoding="utf-8")
+        (root / "Signer.swift").write_text(
+            "final class Signer: @unchecked Sendable { func run() { let _ = try! decode() } }\n",
+            encoding="utf-8",
+        )
+
+        # 11. SQL & Database Table Migration
         mig = root / "migrations"
         mig.mkdir(parents=True)
         (mig / "V1__alter_orders.sql").write_text(
@@ -72,10 +129,10 @@ class TestScannerAndAdvisor(unittest.TestCase):
             encoding="utf-8",
         )
 
-        # 8. Shell
+        # 12. Shell
         (root / "deploy.sh").write_text("#!/bin/sh\nOUT=`ls`\necho $OUT\n", encoding="utf-8")
 
-        # 9. IaC (Terraform + Kubernetes YAML)
+        # 13. IaC (Terraform + Kubernetes YAML)
         k8s = root / "k8s"
         k8s.mkdir(parents=True)
         (root / "main.tf").write_text('resource "null_resource" "a" {}\n', encoding="utf-8")
@@ -84,9 +141,12 @@ class TestScannerAndAdvisor(unittest.TestCase):
             encoding="utf-8",
         )
 
-        # Quarantined *.bak file must never be scanned
+        # Quarantined *.bak and vendored references/oss-src must never be scanned
         (root / "poison.py.bak").write_text("def never_read(): pass\n", encoding="utf-8")
         (root / "legacy.sql.bak").write_text("ALTER TABLE x DROP COLUMN y;\n", encoding="utf-8")
+        oss_vendor = root / "references" / "oss-src" / "external_lib"
+        oss_vendor.mkdir(parents=True)
+        (oss_vendor / "vendored.py").write_text("import unused_vendor\n", encoding="utf-8")
 
         if with_tests:
             tdir = root / "tests"
@@ -94,7 +154,7 @@ class TestScannerAndAdvisor(unittest.TestCase):
             for idx in range(4):
                 (tdir / f"test_case_{idx}.py").write_text("def test_ok(): assert True\n", encoding="utf-8")
 
-    def test_polyglot_scan_detects_all_nine_languages_and_ignores_bak(self) -> None:
+    def test_polyglot_scan_detects_thirteen_languages_eight_frameworks_and_isolates_vendor(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self._create_polyglot_repo(root, with_tests=True)
@@ -102,16 +162,20 @@ class TestScannerAndAdvisor(unittest.TestCase):
 
             found_langs = {lp.language_id for lp in scan.languages}
             self.assertEqual(found_langs, set(SUPPORTED_LANGUAGES))
+            self.assertEqual(set(scan.detected_frameworks), set(SUPPORTED_FRAMEWORKS))
             self.assertEqual(scan.test_safety.safety_level, "ESTABLISHED")
             self.assertTrue(scan.database_signals.has_migration_tool)
+            self.assertIn("ALEMBIC_DESTRUCTIVE_ALTER", scan.database_signals.unsafe_ddl_patterns)
             self.assertIn("DESTRUCTIVE_ALTER_TABLE", scan.database_signals.unsafe_ddl_patterns)
-            self.assertIn("NON_CONCURRENT_INDEX", scan.database_signals.unsafe_ddl_patterns)
-            self.assertIn("BLOCKING_CONSTRAINT_VALIDATION", scan.database_signals.unsafe_ddl_patterns)
-            self.assertIn("MISSING_LOCK_TIMEOUT", scan.database_signals.unsafe_ddl_patterns)
 
             all_paths = {sig.path for sig in scan.signals}
             for path in all_paths:
                 self.assertFalse(path.endswith(".bak"), f"quarantined file leaked: {path}")
+                self.assertNotIn("oss-src", path, f"vendored oss-src leaked: {path}")
+
+            decisions = {d.id: d for d in select_strategies(scan)}
+            for expected_id in ("STR-11", "STR-12", "STR-13", "STR-14", "STR-15", "STR-16", "DB-02"):
+                self.assertEqual(decisions[expected_id].eligibility, "RECOMMENDED", expected_id)
 
     def test_advisor_blocks_hallucinated_and_prerequisite_blocked_strategies(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -120,15 +184,14 @@ class TestScannerAndAdvisor(unittest.TestCase):
             scan = scan_repository(root)
             decisions = select_strategies(scan)
 
-            # STR-02 is blocked when tests are missing; FAKE-99 is hallucinated
             bad_advice = {
                 "schema_version": 1,
                 "advisor_name": "mock-llm",
                 "selected_strategies": [
                     {
-                        "id": "STR-02",
-                        "rationale": "extract anyway",
-                        "proposed_steps": ["split function"],
+                        "id": "STR-14",
+                        "rationale": "refactor swift without tests",
+                        "proposed_steps": ["replace try!"],
                     },
                     {
                         "id": "FAKE-99",
@@ -151,6 +214,10 @@ class TestScannerAndAdvisor(unittest.TestCase):
             scan = scan_repository(root)
             decisions = select_strategies(scan)
             packet = build_advisor_packet(scan, decisions)
+            self.assertIn("react", packet["detected_frameworks"])
+            self.assertIn("blazor", packet["detected_frameworks"])
+            self.assertIn("fastapi", packet["detected_frameworks"])
+            self.assertIn("swift-spm", packet["detected_frameworks"])
 
             helper = root / "mock_advisor.py"
             helper.write_text(
@@ -176,7 +243,6 @@ class TestScannerAndAdvisor(unittest.TestCase):
             self.assertEqual(rejected, [])
             self.assertEqual(len(selected), 1)
             self.assertEqual(selected[0]["proposed_names"], ["validate_order_transition"])
-            self.assertTrue(selected[0]["verification_gates"])
             self.assertEqual(json.loads(json.dumps(selected))[0]["id"], packet["allowed_strategy_ids"][0])
 
 

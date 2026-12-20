@@ -39,6 +39,23 @@ _TIER_BASE_SCORE: dict[str, int] = {
 }
 
 
+def _str_tuple(raw: Any) -> tuple[str, ...]:
+    return tuple(str(item) for item in (raw or ()))
+
+
+def _database_signals_from_dict(db_raw: Mapping[str, Any]) -> DatabaseSignals:
+    return DatabaseSignals(
+        sql_file_count=int(db_raw.get("sql_file_count", 0)),
+        migration_file_count=int(db_raw.get("migration_file_count", 0)),
+        has_migration_tool=bool(db_raw.get("has_migration_tool", False)),
+        detected_engines=_str_tuple(db_raw.get("detected_engines")),
+        unsafe_ddl_patterns=_str_tuple(db_raw.get("unsafe_ddl_patterns")),
+        unsafe_ddl_files=_str_tuple(db_raw.get("unsafe_ddl_files")),
+        missing_lock_timeout_files=_str_tuple(db_raw.get("missing_lock_timeout_files")),
+        antipattern_files=_str_tuple(db_raw.get("antipattern_files")),
+    )
+
+
 def scan_result_from_dict(data: Mapping[str, Any]) -> RepoScanResult:
     """Reconstruct RepoScanResult from serialized JSON scan output."""
     languages = tuple(
@@ -46,7 +63,7 @@ def scan_result_from_dict(data: Mapping[str, Any]) -> RepoScanResult:
             language_id=str(item["language_id"]),
             file_count=int(item["file_count"]),
             line_count=int(item["line_count"]),
-            sample_files=tuple(str(sample) for sample in item.get("sample_files", [])),
+            sample_files=_str_tuple(item.get("sample_files")),
         )
         for item in data.get("languages", [])
     )
@@ -54,7 +71,7 @@ def scan_result_from_dict(data: Mapping[str, Any]) -> RepoScanResult:
     test_safety = TestSafety(
         has_tests=bool(ts_raw.get("has_tests", False)),
         test_file_count=int(ts_raw.get("test_file_count", 0)),
-        test_frameworks=tuple(str(item) for item in ts_raw.get("test_frameworks", [])),
+        test_frameworks=_str_tuple(ts_raw.get("test_frameworks")),
         safety_level=str(ts_raw.get("safety_level", "NONE")),
     )
     hotspots = tuple(
@@ -77,30 +94,20 @@ def scan_result_from_dict(data: Mapping[str, Any]) -> RepoScanResult:
         )
         for item in data.get("signals", [])
     )
-    db_raw = data.get("database_signals", {})
-    database_signals = DatabaseSignals(
-        sql_file_count=int(db_raw.get("sql_file_count", 0)),
-        migration_file_count=int(db_raw.get("migration_file_count", 0)),
-        has_migration_tool=bool(db_raw.get("has_migration_tool", False)),
-        detected_engines=tuple(str(item) for item in db_raw.get("detected_engines", [])),
-        unsafe_ddl_patterns=tuple(str(item) for item in db_raw.get("unsafe_ddl_patterns", [])),
-        unsafe_ddl_files=tuple(str(item) for item in db_raw.get("unsafe_ddl_files", [])),
-        missing_lock_timeout_files=tuple(str(item) for item in db_raw.get("missing_lock_timeout_files", [])),
-        antipattern_files=tuple(str(item) for item in db_raw.get("antipattern_files", [])),
-    )
     return RepoScanResult(
         repo_path=str(data["repo_path"]),
         repo_name=str(data.get("repo_name", "repository")),
         is_git_repo=bool(data.get("is_git_repo", False)),
         head_commit=str(data.get("head_commit", "none")),
         languages=languages,
+        detected_frameworks=_str_tuple(data.get("detected_frameworks")),
         total_files=int(data.get("total_files", 0)),
         total_lines=int(data.get("total_lines", 0)),
         test_safety=test_safety,
         git_hotspots=hotspots,
         signals=signals,
-        database_signals=database_signals,
-        available_tools=tuple(str(item) for item in data.get("available_tools", [])),
+        database_signals=_database_signals_from_dict(data.get("database_signals", {})),
+        available_tools=_str_tuple(data.get("available_tools")),
     )
 
 
@@ -169,10 +176,13 @@ def _matching_signals_for_strategy(
     scan: RepoScanResult,
     relevant_langs: set[str],
 ) -> tuple[list[FileSignal], list[str], list[str]]:
+    allowed_signal_langs = set(relevant_langs)
+    if spec.tier == "database":
+        allowed_signal_langs.add("sql-database")
     matched = [
         sig
         for sig in scan.signals
-        if sig.language_id in relevant_langs and sig.signal_id in spec.trigger_signals
+        if sig.language_id in allowed_signal_langs and sig.signal_id in spec.trigger_signals
     ]
     evidence, targets = _collect_synthetic_evidence(spec, scan, relevant_langs)
     for sig in matched:
@@ -234,6 +244,19 @@ def _compute_priority_score(
     return max(1, min(100, score))
 
 
+def _precondition_skip_reason(spec: StrategySpec, scan: RepoScanResult) -> str | None:
+    if spec.required_frameworks:
+        if not set(scan.detected_frameworks).intersection(spec.required_frameworks):
+            return f"필수 프레임워크 미탐지: {', '.join(spec.required_frameworks)}"
+    if spec.tier == "database":
+        has_db_artifacts = (
+            scan.database_signals.sql_file_count > 0 or scan.database_signals.migration_file_count > 0
+        )
+        if not has_db_artifacts:
+            return "데이터베이스 SQL 또는 마이그레이션 파일 없음"
+    return _safety_skip_reason(spec, scan)
+
+
 def _evaluate_single_strategy(
     spec: StrategySpec,
     scan: RepoScanResult,
@@ -245,7 +268,7 @@ def _evaluate_single_strategy(
         return _not_applicable(spec, (), "대상 저장소에 해당 언어 파일 없음")
 
     relevant_langs = tuple(sorted(relevant_set))
-    skip_reason = _safety_skip_reason(spec, scan)
+    skip_reason = _precondition_skip_reason(spec, scan)
     if skip_reason is not None:
         return _not_applicable(spec, relevant_langs, skip_reason)
 
@@ -314,6 +337,7 @@ def build_advisor_packet(
         "repo_name": scan.repo_name,
         "head_commit": scan.head_commit,
         "languages": [profile.to_dict() for profile in scan.languages],
+        "detected_frameworks": list(scan.detected_frameworks),
         "test_safety": scan.test_safety.to_dict(),
         "database_summary": scan.database_signals.to_dict(),
         "available_tools": list(scan.available_tools),

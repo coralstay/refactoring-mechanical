@@ -44,6 +44,7 @@ def _make_scan(
         is_git_repo=False,
         head_commit="none",
         languages=(LanguageProfile("sql-database", 1, 50, ("migrations/V1.sql",)),),
+        detected_frameworks=(),
         total_files=1,
         total_lines=50,
         test_safety=TestSafety(test_count > 0, test_count, ("unittest",) if test_count else (), "ESTABLISHED"),

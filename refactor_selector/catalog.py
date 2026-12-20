@@ -1,18 +1,18 @@
 # ---
 # title: refactor-selector-catalog
-# description: 독트리(freeride) 전수 9개 언어군 및 데이터베이스 테이블 리팩토링 정본 기반 기계적 리팩토링 전략 단일 정본 카탈로그
+# description: 독트리(freeride) + 실전 배포 서비스 전수 13개 언어군·8개 프레임워크·DB 테이블 리팩토링 26종 전략 단일 정본 카탈로그
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-20'
 # updated_date: '2026-12-20'
 # ---
-# [왜] 언어별·계층별 기계적 리팩토링 전략과 사전 안전 조건·연계 검증 게이트·독트리 문헌 출처를 코드 내 결정론적 단일 정본으로 고정한다.
-# [동작] 9개 언어군(python, c, cpp, java, kotlin, javascript-typescript, sql-database, shell, iac-config) 확장자 매핑과 20종 기계적 리팩토링 전략(SAFE/HYG/STR/DB)을 조회·필터링한다.
-# [확인] tests/test_catalog_and_selector.py에서 전략 ID 유일성, 9개 언어군 커버리지, 데이터베이스 테이블 리팩토링 전략 존재를 검증한다.
+# [왜] 도서 코퍼스(freeride)와 실제 배포 서비스(settlebook·pdf-flow 시리즈·enclave-ssh-queue·infra-cost-radar·cli-showcase·Blazor)에서 사용하는 모든 언어·프레임워크·DB 스키마의 기계적 리팩토링 전략을 단일 정본으로 고정한다.
+# [동작] 13개 언어군 확장자 매핑, 프레임워크 메타데이터, 26종 기계적 리팩토링 전략(SAFE/HYG/STR/DB)을 결정론적으로 조회·필터링한다.
+# [확인] tests/test_catalog_and_selector.py에서 13개 언어군 커버리지, 26종 전략 ID 유일성, 프레임워크·DB 전략 매핑을 검증한다.
 # [한계] 카탈로그는 행위 보존이 검증 가능한 기계적 전략만 수록하며 비즈니스 도메인 재설계 전략은 의도적으로 제외한다.
 
-"""Canonical catalog of languages and mechanical refactoring strategies derived from freeride."""
+"""Canonical catalog of 13 language families, 8 frameworks, and 26 mechanical refactoring strategies."""
 
 from __future__ import annotations
 
@@ -24,10 +24,25 @@ SUPPORTED_LANGUAGES: tuple[str, ...] = (
     "cpp",
     "java",
     "kotlin",
-    "javascript-typescript",
+    "javascript",
+    "typescript",
+    "html-css",
+    "csharp-blazor",
+    "swift",
     "sql-database",
     "shell",
     "iac-config",
+)
+
+SUPPORTED_FRAMEWORKS: tuple[str, ...] = (
+    "react",
+    "nextjs",
+    "fastapi",
+    "blazor",
+    "spring-boot",
+    "swift-spm",
+    "alembic-sqlalchemy",
+    "frontend-static",
 )
 
 EXTENSION_TO_LANGUAGE: dict[str, str] = {
@@ -44,12 +59,24 @@ EXTENSION_TO_LANGUAGE: dict[str, str] = {
     ".java": "java",
     ".kt": "kotlin",
     ".kts": "kotlin",
-    ".ts": "javascript-typescript",
-    ".tsx": "javascript-typescript",
-    ".js": "javascript-typescript",
-    ".jsx": "javascript-typescript",
-    ".mjs": "javascript-typescript",
-    ".cjs": "javascript-typescript",
+    ".js": "javascript",
+    ".jsx": "javascript",
+    ".mjs": "javascript",
+    ".cjs": "javascript",
+    ".ts": "typescript",
+    ".tsx": "typescript",
+    ".mts": "typescript",
+    ".cts": "typescript",
+    ".html": "html-css",
+    ".htm": "html-css",
+    ".css": "html-css",
+    ".scss": "html-css",
+    ".sass": "html-css",
+    ".less": "html-css",
+    ".cs": "csharp-blazor",
+    ".razor": "csharp-blazor",
+    ".cshtml": "csharp-blazor",
+    ".swift": "swift",
     ".sql": "sql-database",
     ".sh": "shell",
     ".bash": "shell",
@@ -61,51 +88,85 @@ EXTENSION_TO_LANGUAGE: dict[str, str] = {
 
 LANGUAGE_METADATA: dict[str, dict[str, object]] = {
     "python": {
-        "display_name": "Python",
-        "doctree_tracks": ["handcrafted-python", "coding-style-refactoring-principles"],
+        "display_name": "Python (Core · FastAPI · Alembic)",
+        "sources": ["freeride/handcrafted-python", "toy-project/pdf-flow-server", "toy-project/pdf-flow-markdown"],
         "default_tools": ["ruff", "vulture", "pytest", "unittest"],
     },
     "c": {
         "display_name": "C",
-        "doctree_tracks": ["handcrafted-cpp", "networking"],
+        "sources": ["freeride/handcrafted-cpp", "freeride/networking", "dev-tools/ebpf-wire-to-code-tracer"],
         "default_tools": ["clang-tidy", "clang-format", "cppcheck"],
     },
     "cpp": {
         "display_name": "C++",
-        "doctree_tracks": ["handcrafted-cpp", "coding-style-refactoring-principles"],
+        "sources": ["freeride/handcrafted-cpp", "freeride/coding-style-refactoring-principles"],
         "default_tools": ["clang-tidy", "clang-format", "googletest"],
     },
     "java": {
-        "display_name": "Java",
-        "doctree_tracks": ["handcrafted-java", "coding-style-refactoring-principles"],
+        "display_name": "Java (Core · Spring Boot · JPA)",
+        "sources": ["freeride/handcrafted-java", "toy-project/settlebook", "pg-orm-boundary-lab"],
         "default_tools": ["openrewrite", "spotless", "checkstyle", "junit5"],
     },
     "kotlin": {
-        "display_name": "Kotlin",
-        "doctree_tracks": ["handcrafted-java"],
+        "display_name": "Kotlin (JVM · Gradle Kotlin DSL)",
+        "sources": ["freeride/handcrafted-java", "toy-project/settlebook", "pg-orm-boundary-lab"],
         "default_tools": ["ktlint", "detekt", "gradle"],
     },
-    "javascript-typescript": {
-        "display_name": "JavaScript / TypeScript",
-        "doctree_tracks": ["handcrafted-ts", "coding-style-refactoring-principles", "databases"],
-        "default_tools": ["tsc", "eslint", "biome", "jscodeshift"],
+    "javascript": {
+        "display_name": "JavaScript (ES · React JSX · Browser)",
+        "sources": ["freeride/handcrafted-ts", "cli-showcase", "toy-project/settlebook"],
+        "default_tools": ["eslint", "biome", "vitest", "jscodeshift"],
+    },
+    "typescript": {
+        "display_name": "TypeScript (React TSX · Next.js · Vite)",
+        "sources": ["freeride/handcrafted-ts", "toy-project/settlebook", "toy-project/pdf-flow-server"],
+        "default_tools": ["tsc", "eslint", "biome", "vitest", "jscodeshift"],
+    },
+    "html-css": {
+        "display_name": "HTML / CSS / SCSS (Frontend Markup · Tailwind)",
+        "sources": ["cli-showcase", "toy-project/settlebook", "toy-project/pdf-flow-server"],
+        "default_tools": ["stylelint", "prettier", "htmlhint", "playwright"],
+    },
+    "csharp-blazor": {
+        "display_name": "C# / Blazor (.razor · .cshtml · .NET)",
+        "sources": ["user-target/blazor", "dotnet-ecosystem"],
+        "default_tools": ["dotnet-format", "roslyn-analyzers", "bunit", "xunit"],
+    },
+    "swift": {
+        "display_name": "Swift (SwiftPM · Swift 6 · macOS/AppKit/SwiftUI)",
+        "sources": ["enclave-ssh-queue", "infra-cost-radar"],
+        "default_tools": ["swiftformat", "swiftlint", "swift-test"],
     },
     "sql-database": {
-        "display_name": "SQL & Database Schema/Tables",
-        "doctree_tracks": ["databases", "software-architecture"],
-        "default_tools": ["sqlfluff", "squawk", "pgroll", "gh-ost", "flyway"],
+        "display_name": "SQL & Database Table/Schema Migrations",
+        "sources": ["freeride/databases", "toy-project/settlebook", "toy-project/pdf-flow-server", "pg-orm-boundary-lab"],
+        "default_tools": ["sqlfluff", "squawk", "pgroll", "gh-ost", "flyway", "alembic"],
     },
     "shell": {
         "display_name": "POSIX Shell / Bash",
-        "doctree_tracks": ["cloud-devops", "handcrafted-cpp", "networking"],
+        "sources": ["freeride/cloud-devops", "freeride/handcrafted-cpp", "freeride/networking"],
         "default_tools": ["shellcheck", "shfmt", "bats", "shellspec"],
     },
     "iac-config": {
-        "display_name": "HCL (Terraform) / YAML (Kubernetes · CI)",
-        "doctree_tracks": ["cloud-devops", "software-architecture"],
+        "display_name": "HCL (Terraform) / YAML (Kubernetes · CI) / Dockerfile",
+        "sources": ["freeride/cloud-devops", "toy-project/settlebook", "toy-project/pdf-flow-server"],
         "default_tools": ["terraform", "tflint", "actionlint", "kubeconform", "checkov"],
     },
 }
+
+_APP_LANGUAGES: tuple[str, ...] = (
+    "python",
+    "c",
+    "cpp",
+    "java",
+    "kotlin",
+    "javascript",
+    "typescript",
+    "csharp-blazor",
+    "swift",
+)
+
+_FLOW_LANGUAGES: tuple[str, ...] = _APP_LANGUAGES + ("shell",)
 
 STRATEGIES: tuple[StrategySpec, ...] = (
     # Tier 0: Safety Net Prerequisites
@@ -121,7 +182,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "고정하는 특성화 테스트를 먼저 추가합니다."
         ),
         trigger_signals=("MISSING_TEST_SAFETY", "LONG_FILE", "HIGH_CHURN_HOTSPOT"),
-        recommended_tools=("pytest", "unittest", "junit5", "googletest", "bats"),
+        recommended_tools=("pytest", "vitest", "junit5", "swift-test", "xunit", "googletest", "bats"),
         verification_gates=(
             "테스트 스위트 종료 코드 0",
             "대상 모듈 기존 입출력 골든 스냅샷 100% 일치",
@@ -132,7 +193,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
         id="SAFE-02",
         name="이음새(Seam) 추출 및 외부 입출력 경계 분리",
         tier="safety-net",
-        languages=("python", "c", "cpp", "java", "kotlin", "javascript-typescript"),
+        languages=_APP_LANGUAGES,
         requires_tests=False,
         behavior_preservation="MINIMAL_SEAM_INJECTION",
         summary=(
@@ -140,7 +201,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "최소 침습으로 도입해 테스트 격리 기반을 만듭니다."
         ),
         trigger_signals=("MISSING_TEST_SAFETY", "LARGE_FUNCTION", "DEEP_NESTING"),
-        recommended_tools=("ruff", "clang-tidy", "openrewrite", "tsc"),
+        recommended_tools=("ruff", "clang-tidy", "openrewrite", "tsc", "swiftlint", "dotnet-format"),
         verification_gates=(
             "외부 경계 목(Mock)/페이크 주입 테스트 통과",
             "기존 호출자 시그니처 기본값 하위 호환 유지",
@@ -159,10 +220,10 @@ STRATEGIES: tuple[StrategySpec, ...] = (
         behavior_preservation="ADDITIVE_ONLY",
         summary=(
             "버전 관리 도구 없이 수동 SQL 파일만 존재하는 저장소에 결정론적 마이그레이션 이력 "
-            "체계와 컨테이너 기반 전/후 스키마·행 수·체크섬 검증 하네스를 선행 구축합니다."
+            "체계(Flyway/Alembic/pgroll)와 전/후 스키마·행 수·체크섬 검증 하네스를 선행 구축합니다."
         ),
         trigger_signals=("DB_NO_MIGRATION_TOOL", "DB_UNSAFE_DDL"),
-        recommended_tools=("flyway", "pgroll", "podman", "sqlfluff"),
+        recommended_tools=("flyway", "alembic", "pgroll", "podman", "sqlfluff"),
         verification_gates=(
             "빈 데이터베이스 대상 순방향 마이그레이션 멱등 적용 통과",
             "샘플 데이터셋 행 수 및 외래 키 무결성 검증 통과",
@@ -185,7 +246,17 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "후속 구조 리팩토링의 차분(diff) 잡음을 제거합니다."
         ),
         trigger_signals=("REPO_HAS_CODE", "SQL_FILE_PRESENT"),
-        recommended_tools=("ruff", "clang-format", "spotless", "ktlint", "shfmt", "terraform", "sqlfluff"),
+        recommended_tools=(
+            "ruff",
+            "prettier",
+            "biome",
+            "clang-format",
+            "spotless",
+            "swiftformat",
+            "dotnet-format",
+            "shfmt",
+            "sqlfluff",
+        ),
         verification_gates=(
             "포매터 재실행 시 차분 0건(멱등성)",
             "구문 컴파일 및 기존 테스트 종료 코드 0",
@@ -196,7 +267,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
         id="HYG-02",
         name="죽은 코드·미사용 심볼·불필요 분기 제거",
         tier="hygiene",
-        languages=("python", "c", "cpp", "java", "kotlin", "javascript-typescript", "shell"),
+        languages=_FLOW_LANGUAGES,
         requires_tests=False,
         behavior_preservation="DEAD_CODE_REMOVAL",
         summary=(
@@ -204,7 +275,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "제거해 인지 부하와 리팩토링 표면을 축소합니다."
         ),
         trigger_signals=("DEAD_OR_UNUSED_CODE", "LONG_FILE"),
-        recommended_tools=("vulture", "ruff", "clang-tidy", "tsc", "detekt", "shellcheck"),
+        recommended_tools=("vulture", "ruff", "clang-tidy", "tsc", "eslint", "swiftlint", "shellcheck"),
         verification_gates=(
             "정적 분석 미사용 심볼 건수 감소",
             "공개 인터페이스 심볼 목록 불변 및 테스트 통과",
@@ -222,20 +293,29 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "행위 보존이 검증된 정적 린터의 안전 자동 수정(safe autofix) 규칙만 선별 적용해 "
             "노후 구문과 명백한 버그 유발 패턴을 기계적으로 정리합니다."
         ),
-        trigger_signals=("REPO_HAS_CODE", "SHELL_UNSAFE_PATTERN", "IAC_UNLINTED"),
-        recommended_tools=("ruff", "clang-tidy", "openrewrite", "eslint", "shellcheck", "tflint", "actionlint"),
+        trigger_signals=("REPO_HAS_CODE", "SHELL_UNSAFE_PATTERN", "IAC_UNLINTED", "HTML_CSS_SMELL"),
+        recommended_tools=(
+            "ruff",
+            "eslint",
+            "stylelint",
+            "clang-tidy",
+            "openrewrite",
+            "swiftlint",
+            "shellcheck",
+            "tflint",
+        ),
         verification_gates=(
             "정적 린트 위반 건수 감소 또는 0건",
             "기존 테스트 및 컴파일 게이트 통과",
         ),
-        references=("Effective Java 3e", "Fluent Python", "Efficient Linux at the Command Line"),
+        references=("Effective Java 3e", "Fluent Python", "Effective TypeScript"),
     ),
-    # Tier 2: Structural AST Refactorings
+    # Tier 2: Structural & Framework-Aware Mechanical Refactorings
     StrategySpec(
         id="STR-01",
         name="보호 절(Guard Clause) 전환 및 깊은 중첩 평탄화",
         tier="structural",
-        languages=("python", "c", "cpp", "java", "kotlin", "javascript-typescript", "shell"),
+        languages=_FLOW_LANGUAGES,
         requires_tests=True,
         behavior_preservation="CFG_EQUIVALENT",
         summary=(
@@ -243,7 +323,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "제어 흐름 가독성과 분기 추적성을 높입니다."
         ),
         trigger_signals=("DEEP_NESTING", "LARGE_FUNCTION"),
-        recommended_tools=("ruff", "clang-tidy", "openrewrite", "eslint"),
+        recommended_tools=("ruff", "eslint", "clang-tidy", "openrewrite", "swiftlint"),
         verification_gates=(
             "최대 중첩 깊이 감소 계측",
             "기존 단위 테스트 및 분기 커버리지 동등 이상",
@@ -254,7 +334,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
         id="STR-02",
         name="긴 함수 분리(Extract Function) 및 단일 책임 복구",
         tier="structural",
-        languages=("python", "c", "cpp", "java", "kotlin", "javascript-typescript", "shell"),
+        languages=_FLOW_LANGUAGES,
         requires_tests=True,
         behavior_preservation="BEHAVIOR_PRESERVING",
         summary=(
@@ -262,7 +342,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "함수로 추출합니다. 의미 기반 함수명 선정은 대규모 언어 모델 조언 경계에서 보강합니다."
         ),
         trigger_signals=("LARGE_FUNCTION", "HIGH_CHURN_HOTSPOT"),
-        recommended_tools=("ruff", "clang-tidy", "openrewrite", "jscodeshift"),
+        recommended_tools=("ruff", "clang-tidy", "openrewrite", "jscodeshift", "swiftlint"),
         verification_gates=(
             "대상 함수 길이 및 순환 복잡도 감소",
             "추출 전후 테스트 및 선택적 변이 점수 동등 유지",
@@ -273,7 +353,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
         id="STR-03",
         name="비대 모듈·클래스 분할(Extract Module/Class) 및 결합도 축소",
         tier="structural",
-        languages=("python", "c", "cpp", "java", "kotlin", "javascript-typescript"),
+        languages=_APP_LANGUAGES,
         requires_tests=True,
         behavior_preservation="FACADE_PRESERVING",
         summary=(
@@ -281,7 +361,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "진입점은 얇은 파사드(Facade)로 유지해 하위 호환을 보장합니다."
         ),
         trigger_signals=("LONG_FILE", "HIGH_CHURN_HOTSPOT"),
-        recommended_tools=("arch-fitness", "ruff", "openrewrite", "tsc"),
+        recommended_tools=("arch-fitness", "ruff", "openrewrite", "tsc", "swift-test"),
         verification_gates=(
             "순환 의존성 0건 및 공개 심볼 재노출 호환 테스트 통과",
             "모듈 최대 줄 수 감소",
@@ -295,7 +375,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
         id="STR-04",
         name="매개변수 객체 도입(Introduce Parameter Object) 및 시그니처 단순화",
         tier="structural",
-        languages=("python", "c", "cpp", "java", "kotlin", "javascript-typescript"),
+        languages=_APP_LANGUAGES,
         requires_tests=True,
         behavior_preservation="BEHAVIOR_PRESERVING",
         summary=(
@@ -303,7 +383,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "struct, interface)로 묶어 인자 순서 오용을 차단합니다."
         ),
         trigger_signals=("LONG_PARAMETER_LIST", "LARGE_FUNCTION"),
-        recommended_tools=("ruff", "clang-tidy", "openrewrite", "tsc"),
+        recommended_tools=("ruff", "clang-tidy", "openrewrite", "tsc", "swiftlint"),
         verification_gates=(
             "정적 타입 검사 및 컴파일 통과",
             "모든 호출부 회귀 테스트 통과",
@@ -314,7 +394,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
         id="STR-05",
         name="조건부 분기 테이블·다형성 치환(Replace Conditional with Polymorphism)",
         tier="structural",
-        languages=("python", "cpp", "java", "kotlin", "javascript-typescript"),
+        languages=("python", "cpp", "java", "kotlin", "javascript", "typescript", "csharp-blazor", "swift"),
         requires_tests=True,
         behavior_preservation="BEHAVIOR_PRESERVING",
         summary=(
@@ -322,7 +402,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "다형성 전략 인터페이스로 치환합니다."
         ),
         trigger_signals=("HIGH_BRANCH_DENSITY", "LARGE_FUNCTION"),
-        recommended_tools=("ruff", "openrewrite", "tsc", "clang-tidy"),
+        recommended_tools=("ruff", "openrewrite", "tsc", "clang-tidy", "swiftlint"),
         verification_gates=(
             "분기 매트릭스 단위 테스트 100% 일치",
             "순환 복잡도 감소 계측",
@@ -369,9 +449,9 @@ STRATEGIES: tuple[StrategySpec, ...] = (
     ),
     StrategySpec(
         id="STR-08",
-        name="JavaScript/TypeScript 동적 any 축소 및 엄격 타입 경계화",
+        name="JavaScript/TypeScript 동적 any·var 축소 및 엄격 타입 경계화",
         tier="structural",
-        languages=("javascript-typescript",),
+        languages=("javascript", "typescript"),
         requires_tests=True,
         behavior_preservation="TYPE_CHECK_VERIFIED",
         summary=(
@@ -379,7 +459,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "unknown·판별 유니온·const/let·===로 기계적 전환합니다."
         ),
         trigger_signals=("TS_LOOSE_TYPE_OR_VAR", "LARGE_FUNCTION"),
-        recommended_tools=("tsc", "eslint", "biome", "jscodeshift"),
+        recommended_tools=("tsc", "eslint", "biome", "jscodeshift", "vitest"),
         verification_gates=(
             "tsc --noEmit 엄격 모드 오류 증가 0건",
             "기존 단위/통합 테스트 통과",
@@ -424,20 +504,137 @@ STRATEGIES: tuple[StrategySpec, ...] = (
         ),
         references=("AWS Well-Architected", "Kubernetes API Reference", "cloud-devops track"),
     ),
-    # Tier 3: SQL Query & Database Table/Schema Refactorings (from new doctree canonical doc)
+    StrategySpec(
+        id="STR-11",
+        name="React/Next.js 비대 컴포넌트·클라이언트 경계 분리 및 커스텀 훅 추출",
+        tier="structural",
+        languages=("typescript", "javascript"),
+        required_frameworks=("react", "nextjs"),
+        requires_tests=True,
+        behavior_preservation="UI_BEHAVIOR_VERIFIED",
+        summary=(
+            "비대한 React/Next.js 컴포넌트에서 상태·부작용 로직을 커스텀 훅으로 추출하고 "
+            "'use client' 경계를 말단 인터랙티브 컴포넌트로 축소하며 위험한 DOM 주입을 제거합니다."
+        ),
+        trigger_signals=("REACT_NEXT_PATTERN", "LONG_FILE", "DEEP_NESTING"),
+        recommended_tools=("tsc", "eslint", "vitest", "playwright", "jscodeshift"),
+        verification_gates=(
+            "eslint --max-warnings 0 · tsc --noEmit · next build 종료 코드 0",
+            "React Testing Library / Vitest / Playwright 회귀 테스트 통과",
+        ),
+        references=("React Official Docs", "Next.js App Router Docs", "toy-project/settlebook"),
+    ),
+    StrategySpec(
+        id="STR-12",
+        name="HTML 시맨틱 정제 및 CSS 중복·!important·인라인 스타일 토큰화",
+        tier="structural",
+        languages=("html-css",),
+        requires_tests=False,
+        behavior_preservation="VISUAL_AND_DOM_VERIFIED",
+        summary=(
+            "HTML 인라인 스타일 과다와 CSS !important 남용·하드코딩 색상/간격 리터럴을 "
+            "시맨틱 마크업과 CSS Custom Properties(디자인 토큰)·단일 책임 유틸리티 클래스로 정리합니다."
+        ),
+        trigger_signals=("HTML_CSS_SMELL", "LONG_FILE"),
+        recommended_tools=("stylelint", "prettier", "htmlhint", "playwright"),
+        verification_gates=(
+            "stylelint 및 HTML 구문 검사 위반 감소",
+            "프론트엔드 빌드 및 시각 스냅샷/DOM 접근성 테스트 통과",
+        ),
+        references=("W3C HTML Living Standard", "MDN CSS Custom Properties", "cli-showcase"),
+    ),
+    StrategySpec(
+        id="STR-13",
+        name="C#/Blazor @code 비대 블록의 코드비하인드(.razor.cs) 및 서비스 경계 분리",
+        tier="structural",
+        languages=("csharp-blazor",),
+        requires_tests=True,
+        behavior_preservation="COMPONENT_RENDER_VERIFIED",
+        summary=(
+            ".razor 컴포넌트 내부의 비대한 @code 블록과 직접 HttpClient/데이터 접근 로직을 "
+            "partial class 코드비하인드(.razor.cs)와 주입 서비스 인터페이스로 기계적 분리합니다."
+        ),
+        trigger_signals=("BLAZOR_CODE_BEHIND_NEEDED", "LONG_FILE", "DEEP_NESTING"),
+        recommended_tools=("dotnet-format", "roslyn-analyzers", "bunit", "xunit"),
+        verification_gates=(
+            "dotnet build /warnaserror 및 dotnet format --verify-no-changes 통과",
+            "bUnit 컴포넌트 렌더링 및 xUnit 단위 테스트 통과",
+        ),
+        references=("ASP.NET Core Blazor Docs", ".NET Code Quality Analyzers"),
+    ),
+    StrategySpec(
+        id="STR-14",
+        name="Swift 강제 언래핑(!) 제거 · 비대 타입 분리 및 Swift 6 엄격 동시성 정제",
+        tier="structural",
+        languages=("swift",),
+        requires_tests=True,
+        behavior_preservation="STRICT_CONCURRENCY_VERIFIED",
+        summary=(
+            "Swift 코드의 강제 언래핑/캐스팅(as!/try!), @unchecked Sendable, 비대 타입을 "
+            "guard let·타입 안전 오류 전파·Sendable 값 타입·순수 코어/CLI 경계로 기계적 전환합니다."
+        ),
+        trigger_signals=("SWIFT_UNSAFE_OR_CONCURRENCY", "LONG_FILE", "DEEP_NESTING"),
+        recommended_tools=("swiftformat", "swiftlint", "swift-test"),
+        verification_gates=(
+            "swift build 엄격 동시성 경고 0건",
+            "swift test 전수 통과",
+        ),
+        references=("Swift 6 Concurrency Specification", "enclave-ssh-queue", "infra-cost-radar"),
+    ),
+    StrategySpec(
+        id="STR-15",
+        name="FastAPI 비대 라우터의 서비스 계층 · Pydantic 스키마 · Depends 의존성 분리",
+        tier="structural",
+        languages=("python",),
+        required_frameworks=("fastapi",),
+        requires_tests=True,
+        behavior_preservation="OPENAPI_CONTRACT_VERIFIED",
+        summary=(
+            "FastAPI 라우트 모듈에 혼재된 비즈니스 로직, 비동기 핸들러 내 동기 블로킹 호출, "
+            "원시 dict 입출력을 Pydantic 모델·Depends 주입·순수 서비스 계층으로 기계적 분리합니다."
+        ),
+        trigger_signals=("FASTAPI_FAT_ROUTE", "LARGE_FUNCTION", "LONG_FILE"),
+        recommended_tools=("ruff", "pytest", "vulture"),
+        verification_gates=(
+            "FastAPI TestClient 슬라이스 및 OpenAPI 스키마 계약 차분 0건",
+            "ruff check 및 pytest 전수 통과",
+        ),
+        references=("FastAPI Official Docs", "Pydantic v2 Docs", "toy-project/pdf-flow-server"),
+    ),
+    StrategySpec(
+        id="STR-16",
+        name="Spring Boot 필드 주입(@Autowired) 제거 및 비대 컨트롤러/서비스 계층 정제",
+        tier="structural",
+        languages=("java", "kotlin"),
+        required_frameworks=("spring-boot",),
+        requires_tests=True,
+        behavior_preservation="SPRING_SLICE_VERIFIED",
+        summary=(
+            "Spring Boot 컨트롤러/서비스의 @Autowired 필드 주입을 불변 생성자 주입으로 기계적 "
+            "치환하고 비대 웹 컨트롤러에서 도메인 유스케이스와 영속성 경계를 분리합니다."
+        ),
+        trigger_signals=("SPRING_DI_OR_BOUNDARY", "LONG_FILE", "DEEP_NESTING"),
+        recommended_tools=("openrewrite", "spotless", "junit5", "gradle"),
+        verification_gates=(
+            "Gradle/Maven 컴파일 및 Spring Slice/ArchUnit 테스트 통과",
+            "HTTP/gRPC 계약 스키마 하위 호환 유지",
+        ),
+        references=("Spring Framework Reference", "toy-project/settlebook", "pg-orm-boundary-lab"),
+    ),
+    # Tier 3: SQL Query & Database Table/Schema Refactorings (SQL + Alembic/Flyway migrations)
     StrategySpec(
         id="DB-01",
         name="데이터베이스 락-안전 DDL 정적 가드 도입 (lock_timeout · CONCURRENTLY · squawk)",
         tier="database",
-        languages=("sql-database",),
+        languages=("sql-database", "python"),
         requires_tests=False,
         behavior_preservation="DDL_LOCK_SAFE",
         summary=(
-            "SQL 마이그레이션 선두에 lock_timeout/statement_timeout을 강제하고 비동시 인덱스 생성, "
-            "무제한 락 대기열 유발 DDL을 squawk·sqlfluff로 정적 차단합니다."
+            "SQL 및 Alembic 마이그레이션 선두에 lock_timeout/statement_timeout을 강제하고 비동시 "
+            "인덱스 생성, 무제한 락 대기열 유발 DDL을 squawk·sqlfluff로 정적 차단합니다."
         ),
         trigger_signals=("DB_MISSING_LOCK_TIMEOUT", "DB_UNSAFE_DDL"),
-        recommended_tools=("squawk", "sqlfluff", "flyway"),
+        recommended_tools=("squawk", "sqlfluff", "flyway", "alembic"),
         verification_gates=(
             "squawk 락-위험 규칙 위반 0건 및 sqlfluff lint 통과",
             "스테이징 DB 드라이런 실행 시 ACCESS EXCLUSIVE 장시간 점유 없음",
@@ -452,16 +649,15 @@ STRATEGIES: tuple[StrategySpec, ...] = (
         id="DB-02",
         name="Expand-Migrate-Contract 3단계 무중단 테이블·컬럼 구조 리팩토링",
         tier="database",
-        languages=("sql-database",),
+        languages=("sql-database", "python"),
         requires_tests=True,
         behavior_preservation="ZERO_DOWNTIME_TRANSITION",
         summary=(
             "컬럼 이름 변경(Rename Column), 타입 변경(Replace Column), 테이블 분할/병합(Split/Merge "
-            "Table)을 직접 ALTER 대신 Expand(신구조 추가+이중쓰기) -> Migrate(배치 백필+읽기 전환) "
-            "-> Contract(구구조 제거) 3단계로 분해합니다."
+            "Table)을 직접 ALTER/op.drop_column 대신 Expand -> Migrate -> Contract 3단계로 분해합니다."
         ),
         trigger_signals=("DB_UNSAFE_DDL", "DB_DESTRUCTIVE_ALTER"),
-        recommended_tools=("pgroll", "gh-ost", "flyway", "squawk"),
+        recommended_tools=("pgroll", "gh-ost", "flyway", "alembic", "squawk"),
         verification_gates=(
             "구·신 애플리케이션 쿼리 과도기 이중 호환 통합 테스트 통과",
             "백필 전후 행 수·핵심 컬럼 체크섬 100% 일치 및 롤백 검증",
@@ -476,7 +672,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
         id="DB-03",
         name="데이터 품질·참조 무결성 비차단 단계적 강화 (NOT VALID -> VALIDATE)",
         tier="database",
-        languages=("sql-database",),
+        languages=("sql-database", "python"),
         requires_tests=True,
         behavior_preservation="CONSTRAINT_PHASED",
         summary=(
@@ -484,7 +680,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "및 위반 행 배치 정제 후 NOT VALID 추가 -> VALIDATE CONSTRAINT 순서로 락 차단 없이 강화합니다."
         ),
         trigger_signals=("DB_UNSAFE_DDL", "DB_CONSTRAINT_RISK"),
-        recommended_tools=("squawk", "pgroll", "gh-ost", "flyway"),
+        recommended_tools=("squawk", "pgroll", "gh-ost", "flyway", "alembic"),
         verification_gates=(
             "제약 위반 및 고아 레코드 0건 사전 계측",
             "VALIDATE CONSTRAINT 완료 및 외래 키 참조 인덱스 존재 확인",

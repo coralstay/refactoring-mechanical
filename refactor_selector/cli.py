@@ -29,7 +29,12 @@ from refactor_selector.advisor import (
     run_advisor_command,
     validate_and_merge_advice,
 )
-from refactor_selector.catalog import LANGUAGE_METADATA, SUPPORTED_LANGUAGES, list_strategies
+from refactor_selector.catalog import (
+    LANGUAGE_METADATA,
+    SUPPORTED_FRAMEWORKS,
+    SUPPORTED_LANGUAGES,
+    list_strategies,
+)
 from refactor_selector.models import RepoScanResult, StrategyDecision
 from refactor_selector.runtime import (
     EXIT_FAIL,
@@ -72,8 +77,8 @@ Examples:
   {TOOL_NAME} verify --before before.json --after after.json --json
 
 Commands:
-  catalog       지원 언어 9종 및 기계적 리팩토링 전략 카탈로그 20종 조회
-  scan          대상 저장소의 언어·테스트 안전망·Git 핫스팟·정적 및 DB DDL 신호 계측
+  catalog       지원 언어 13종 · 프레임워크 8종 및 기계적 리팩토링 전략 카탈로그 26종 조회
+  scan          대상 저장소의 언어·프레임워크·테스트 안전망·Git 핫스팟·정적 및 DB DDL 신호 계측
   select        스캔 결과를 기반으로 기계적 리팩토링 전략 순위 및 안전망 차단 판정
   advise        외부 대규모 언어 모델(LLM) 파이프 조언(JSON)을 가드레일 검증 후 실행 계획 병합
   verify        리팩토링 전후 스캔 스냅샷 및 테스트 명령으로 행위 보존 검증
@@ -241,12 +246,19 @@ def _handle_catalog(args: Any) -> int:
     items = [spec.to_dict() for spec in specs]
     summary = {
         "supported_languages": len(SUPPORTED_LANGUAGES),
+        "supported_frameworks": len(SUPPORTED_FRAMEWORKS),
         "strategies": len(items),
         "language_filter": args.language,
         "tier_filter": args.tier,
     }
     if output_format == "json":
-        write_json_envelope("catalog", "PASS", summary, items, extra={"languages": LANGUAGE_METADATA})
+        write_json_envelope(
+            "catalog",
+            "PASS",
+            summary,
+            items,
+            extra={"languages": LANGUAGE_METADATA, "frameworks": list(SUPPORTED_FRAMEWORKS)},
+        )
         return EXIT_OK
     if output_format == "ndjson":
         stream_ndjson_records("catalog", "PASS", items)
@@ -272,7 +284,9 @@ def _render_scan_text(scans: list[RepoScanResult]) -> None:
             f"({scan.test_safety.test_file_count}) signals={len(scan.signals)}"
         )
         safe_write_line(f"  languages : {lang_desc}")
-        if scan.database_signals.sql_file_count > 0:
+        if scan.detected_frameworks:
+            safe_write_line(f"  frameworks: {', '.join(scan.detected_frameworks)}")
+        if scan.database_signals.sql_file_count > 0 or scan.database_signals.migration_file_count > 0:
             safe_write_line(
                 f"  database  : sql_files={scan.database_signals.sql_file_count} "
                 f"migrations={scan.database_signals.migration_file_count} "
