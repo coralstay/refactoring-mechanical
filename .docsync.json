@@ -20,7 +20,10 @@
       "docs/GUIDE.md",
       "docs/README.md",
       "docs/security-boundary.md",
-      "references/README.md"
+      "references/README.md",
+      "references/doctree/refactoring-corpus-catalog.md",
+      "references/doctree/database-table-refactoring.md",
+      "references/doctree/rdb-refactoring-case-studies.md"
     ],
     "check_summary_card": true,
     "check_sections": true,

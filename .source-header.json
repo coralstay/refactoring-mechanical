@@ -6,6 +6,7 @@
     "tests/**",
     "docs/**",
     "references/README.md",
+    "references/doctree/**",
     "README.md"
   ],
   "exclude": [

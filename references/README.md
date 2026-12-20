@@ -34,7 +34,17 @@ updated_date: '2026-12-20'
 
 - **외부 원문 표준 스냅샷 아카이브 (별도 보관)**: POSIX.1-2024, GNU CLI, `clig.dev`, `NO_COLOR`, XDG 원문 HTML 5종은 공개 저장소 HTML 스캔 오염 방지를 위해 중복 복제하지 않고 `freeride/references/drive-staging/03-cli-posix-standards/` 및 `01-canonical-cli-standards.md` 공식 URL로 참조합니다.
 
-## 2. 독트리(`freeride`) 및 실전 배포 서비스 기반 1차 지원 13개 언어군 · 8개 프레임워크
+## 2. 독트리(`freeride`) 리팩토링 정본 자료 (`references/doctree/`)
+
+독트리(`freeride`) 코퍼스, 공개 표준, 신규 데이터베이스 테이블 리팩토링 정본 및 관계형 데이터베이스 실무 사례를 아래 3개 파일로 정리해 보관합니다.
+
+| 구분 | 로컬 경로 | 내용 |
+| :--- | :--- | :--- |
+| **독트리 리팩토링 서지·표준 카탈로그** | [`doctree/refactoring-corpus-catalog.md`](doctree/refactoring-corpus-catalog.md) | 5대 공학 분야 실물 검증 서지 100권(`ISBN-13`) 및 테스트·아키텍처·스타일 공개 표준 16종 색인 |
+| **데이터베이스 테이블 리팩토링 정본** | [`doctree/database-table-refactoring.md`](doctree/database-table-refactoring.md) | `freeride/databases/docs/database-table-refactoring.md` 동기화 본(Ambler·Sadalage 6대 범주, `Expand-Migrate-Contract`, 4대 엔진 락-안전 DDL) |
+| **관계형 데이터베이스 실무 사례** | [`doctree/rdb-refactoring-case-studies.md`](doctree/rdb-refactoring-case-studies.md) | 스키마 고정 방식 불가 근거, 데이터 마이그레이션 필수 구조, GitLab·GitHub(`gh-ost`)·GoCardless/Stripe·`pgroll` 실무 사례 |
+
+## 3. 독트리(`freeride`) 및 실전 배포 서비스 기반 1차 지원 13개 언어군 · 8개 프레임워크
 
 `freeride` 독트리 전수 트랙·신규 데이터베이스 테이블 리팩토링 정본(`freeride/databases/docs/database-table-refactoring.md`)과 실제 워크스페이스 서비스(`toy-project/settlebook`, `toy-project/pdf-flow-server`, `toy-project/pdf-flow-markdown`, `enclave-ssh-queue`, `infra-cost-radar`, `cli-showcase`) 및 `Blazor` 스택을 반영한 13개 언어군 매핑입니다.
 
@@ -54,7 +64,7 @@ updated_date: '2026-12-20'
 | **`shell`** | `.sh`, `.bash`, `.zsh` | `cloud-devops`, `handcrafted-cpp`, `networking`, `software-architecture` | `shellcheck`, `shfmt`, `bats`, `shellspec` |
 | **`iac-config`** | `.tf`, `.tfvars`, `.hcl`, `Dockerfile`, CI/Kubernetes `.yaml`/`.yml` | `cloud-devops`, `settlebook`, `pdf-flow-server` | `terraform`, `tflint`, `actionlint`, `kubeconform`, `checkov` |
 
-## 3. 공통 리팩토링 원칙 원전 (`freeride/coding-style-refactoring-principles`)
+## 4. 공통 리팩토링 원칙 원전 (`freeride/coding-style-refactoring-principles`)
 
 - Martin Fowler, *Refactoring: Improving the Design of Existing Code (2nd Edition)* (`ISBN 9791162242742`)
 - Michael C. Feathers, *Working Effectively with Legacy Code* (`ISBN 9791161752075`)

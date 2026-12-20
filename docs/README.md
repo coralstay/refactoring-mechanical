@@ -22,7 +22,10 @@ updated_date: '2026-12-20'
 | **저장소 대문** | [`README.md`](../README.md) | 5단 요약 카드, 파이프라인 구조, 빠른 시작, 적용 경계 |
 | **상세 아키텍처 · 운영 가이드** | [`docs/GUIDE.md`](GUIDE.md) | `Why · How · Verify · Limit`, 9개 언어군·20종 전략 카탈로그, LLM 파이프 계약 |
 | **보안 · 파이프 통신 경계** | [`docs/security-boundary.md`](security-boundary.md) | 읽기 전용 경계, `AE-09` 파이프 격리, LLM 비신뢰 출력 차단, 타 에이전트 저장소 경계 |
-| **참고 규격 · CLI 정본 미러** | [`references/README.md`](../references/README.md) | 기존 CLI 표준 10종 미러 및 독트리 다언어·데이터베이스 테이블 리팩토링 출처 |
+| **참고 규격 · CLI 정본 미러** | [`references/README.md`](../references/README.md) | 기존 CLI 표준·루브릭 12종 미러 및 독트리 다언어·DB 테이블 리팩토링 출처 |
+| **독트리 리팩토링 서지·표준 카탈로그** | [`references/doctree/refactoring-corpus-catalog.md`](../references/doctree/refactoring-corpus-catalog.md) | 독트리 5대 공학 분야 100권(`ISBN-13`) 및 공개 테스트·아키텍처·스타일 표준 16종 |
+| **데이터베이스 테이블 리팩토링 정본** | [`references/doctree/database-table-refactoring.md`](../references/doctree/database-table-refactoring.md) | Ambler·Sadalage 6대 범주, `Expand-Migrate-Contract`, 4대 엔진 락-안전 DDL 및 실무 사례 |
+| **관계형 데이터베이스 실무 사례** | [`references/doctree/rdb-refactoring-case-studies.md`](../references/doctree/rdb-refactoring-case-studies.md) | 스키마 고정 방식 불가 근거, 데이터 마이그레이션 결합 구조, GitLab·GitHub·GoCardless/Stripe 사례 |
 | **표준 검증 리포트** | [`docs/docsync/VERIFICATION.md`](docsync/VERIFICATION.md) | `docsync` 단일 사실 원장 기반 검증 요약 |
 | **단일 사실 원장 (JSON)** | [`docs/docsync/facts.v1.json`](docsync/facts.v1.json) | `docsync` 오프라인 결정론 사실 원장 |
 
