@@ -33,8 +33,8 @@ updated_date: '2026-12-20'
 | :--- | :--- | :--- |
 | **핵심 원칙** | 외부 입출력·부수효과·데이터 계약 **100% 보존** | 업무 규칙·상태 전이·경계 컨텍스트·엔티티 책임 재설계 |
 | **판단 근거** | Abstract Syntax Tree (추상 구문 트리), 중첩·길이, 타입, PostgreSQL 락 규칙(`PG-01`~`PG-10`) | 요구사항 명세, 도메인 용어, 조직·서비스 변경 축(본질적 중복 vs 우발적 중복) |
-| **검증 게이트** | 기준선 테스트 통과, 계약 차분 0건, `relfilenode` 불변, 쿼리 결과 동등 | 요구사항 명세(`req-lint`), Architecture Decision Record (아키텍처 결정 기록), 설계자 승인 |
-| **작업 순서** | **선행(1차)**: `mechanical-refactor` 0~4단계로 안전망·구조 정리 완료 | **후행(2차)**: 정돈된 경계 위에서 별도 설계 승인 및 별도 커밋으로 수행 |
+| **검증 게이트** | 기준선 테스트 통과, 계약 차분 0건, `relfilenode` 불변, 쿼리 결과 동등 | 요구사항 명세(`req-lint`), [`domain-refactor`](https://github.com/coralstay/domain-refactor) 반례 주도 수렴·사람 승인 게이트, Architecture Decision Record (아키텍처 결정 기록) |
+| **작업 순서** | **선행(1차)**: `mechanical-refactor` 0~4단계로 안전망·구조 정리 완료 | **후행(2차)**: 정돈된 경계 위에서 [`domain-refactor`](https://github.com/coralstay/domain-refactor) 이중 진화 루프와 별도 커밋으로 수행 |
 
 ```mermaid
 flowchart LR
