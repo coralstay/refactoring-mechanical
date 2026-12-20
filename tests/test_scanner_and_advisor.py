@@ -17,13 +17,19 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from mechanical_refactor.advisor import run_advisor_command, validate_and_merge_advice
+from mechanical_refactor.advisor import (
+    parse_advisor_json,
+    run_advisor_command,
+    validate_and_merge_advice,
+)
 from mechanical_refactor.catalog import SUPPORTED_FRAMEWORKS, SUPPORTED_LANGUAGES
+from mechanical_refactor.runtime import CliRuntimeError
 from mechanical_refactor.scanner import scan_repository
 from mechanical_refactor.selector import build_advisor_packet, select_strategies
 
@@ -247,6 +253,115 @@ class TestScannerAndAdvisor(unittest.TestCase):
             self.assertEqual(len(selected), 1)
             self.assertEqual(selected[0]["proposed_names"], ["validate_order_transition"])
             self.assertEqual(json.loads(json.dumps(selected))[0]["id"], packet["allowed_strategy_ids"][0])
+
+    def test_advisor_schema_rejected_entries_and_command_error_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._create_polyglot_repo(root, with_tests=True)
+            scan = scan_repository(root)
+            decisions = select_strategies(scan)
+            packet = build_advisor_packet(scan, decisions)
+            first_id = packet["allowed_strategy_ids"][0]
+
+            # parse_advisor_json errors
+            with self.assertRaises(CliRuntimeError) as bad_json:
+                parse_advisor_json("{not valid")
+            self.assertEqual(bad_json.exception.code, "ADVISOR_INVALID_JSON")
+
+            with self.assertRaises(CliRuntimeError) as not_obj:
+                parse_advisor_json("[]")
+            self.assertEqual(not_obj.exception.code, "ADVISOR_SCHEMA_INVALID")
+
+            # validate_and_merge_advice top-level schema errors
+            with self.assertRaises(CliRuntimeError) as bad_ver:
+                validate_and_merge_advice(decisions, {"schema_version": 2, "selected_strategies": [], "rejected_strategies": []})
+            self.assertEqual(bad_ver.exception.code, "ADVISOR_SCHEMA_INVALID")
+
+            with self.assertRaises(CliRuntimeError) as bad_lists:
+                validate_and_merge_advice(decisions, {"schema_version": 1, "selected_strategies": {}, "rejected_strategies": []})
+            self.assertEqual(bad_lists.exception.code, "ADVISOR_SCHEMA_INVALID")
+
+            # Selected entry field violations + duplicate ID + NOT_APPLICABLE + rejected entries
+            not_app = next(d.id for d in decisions if d.eligibility == "NOT_APPLICABLE")
+            mixed = {
+                "schema_version": 1,
+                "selected_strategies": [
+                    "not-a-dict",
+                    {"id": first_id, "rationale": "ok", "proposed_steps": ["step 1"], "proposed_names": ["clean"]},
+                    {"id": first_id, "rationale": "dup", "proposed_steps": ["step 1"]},
+                    {"id": not_app, "rationale": "force not applicable", "proposed_steps": ["s"]},
+                    {"id": packet["allowed_strategy_ids"][1], "rationale": "   ", "proposed_steps": ["s"]},
+                    {"id": packet["allowed_strategy_ids"][2], "rationale": "ok", "proposed_steps": []},
+                    {"id": packet["allowed_strategy_ids"][3], "rationale": "ok", "proposed_steps": ["  "]},
+                    {"id": packet["allowed_strategy_ids"][4], "rationale": "ok", "proposed_steps": ["s"], "proposed_names": "bad"},
+                ],
+                "rejected_strategies": [
+                    {"id": "SAFE-01", "reason": "  already covered  "},
+                    "bad-entry",
+                    {"id": "NOPE-99", "reason": "unknown"},
+                    {"id": "SAFE-02", "reason": "   "},
+                ],
+            }
+            selected, rejected, violations = validate_and_merge_advice(decisions, mixed)
+            self.assertEqual(len(selected), 1)
+            self.assertEqual(rejected, [{"id": "SAFE-01", "reason": "already covered"}])
+            self.assertEqual(len(violations), 10)
+            self.assertTrue(any("선행조건: 없음" in v for v in violations))
+
+            # run_advisor_command error paths
+            with self.assertRaises(CliRuntimeError) as bad_q:
+                run_advisor_command("python3 -c 'unclosed", packet)
+            self.assertEqual(bad_q.exception.code, "INVALID_ADVISOR_CMD")
+
+            with self.assertRaises(CliRuntimeError) as empty_c:
+                run_advisor_command("   ", packet)
+            self.assertEqual(empty_c.exception.code, "EMPTY_ADVISOR_CMD")
+
+            with self.assertRaises(CliRuntimeError) as missing_c:
+                run_advisor_command("__missing_advisor_cmd__", packet)
+            self.assertEqual(missing_c.exception.code, "ADVISOR_CMD_NOT_FOUND")
+
+            with self.assertRaises(CliRuntimeError) as fail_c:
+                run_advisor_command(f"{sys.executable} -c 'raise SystemExit(2)'", packet)
+            self.assertEqual(fail_c.exception.code, "ADVISOR_CMD_FAILED")
+            self.assertEqual(fail_c.exception.target, sys.executable)
+
+            with self.assertRaises(CliRuntimeError) as bad_out:
+                run_advisor_command(f"{sys.executable} -c 'print(\"not-json\")'", packet)
+            self.assertEqual(bad_out.exception.code, "ADVISOR_INVALID_JSON")
+            self.assertEqual(bad_out.exception.target, sys.executable)
+
+            with self.assertRaises(CliRuntimeError) as timeout_c:
+                run_advisor_command(f"{sys.executable} -c 'import time; time.sleep(3)'", packet, timeout=1)
+            self.assertEqual(timeout_c.exception.code, "ADVISOR_TIMEOUT")
+            self.assertEqual(timeout_c.exception.target, sys.executable)
+
+    def test_git_hotspot_collection_in_real_git_repo(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {
+                "GIT_AUTHOR_NAME": "t",
+                "GIT_AUTHOR_EMAIL": "t@example.invalid",
+                "GIT_COMMITTER_NAME": "t",
+                "GIT_COMMITTER_EMAIL": "t@example.invalid",
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "HOME": str(root),
+            }
+            subprocess.run(["git", "init", "-q", str(root)], env=env, check=True)
+            target = root / "hot.py"
+            for idx in range(4):
+                target.write_text(f"VALUE = {idx}\n", encoding="utf-8")
+                subprocess.run(["git", "-C", str(root), "add", "hot.py"], env=env, check=True)
+                subprocess.run(
+                    ["git", "-C", str(root), "commit", "-q", "--no-gpg-sign", "-m", f"c{idx}"],
+                    env=env,
+                    check=True,
+                )
+            scan = scan_repository(root)
+            self.assertTrue(scan.is_git_repo)
+            self.assertNotIn(scan.head_commit, ("none", "unborn", "unknown"))
+            self.assertEqual(scan.git_hotspots[0].path, "hot.py")
+            self.assertEqual(scan.git_hotspots[0].commit_count, 4)
 
 
 if __name__ == "__main__":

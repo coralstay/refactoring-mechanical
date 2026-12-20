@@ -540,11 +540,11 @@ def _run_psql(
             shell=False,
             check=False,
         )
-    except FileNotFoundError as exc:
+    except OSError as exc:
         raise CliRuntimeError(
             "PSQL_NOT_FOUND",
-            f"PostgreSQL 클라이언트({psql_binary})를 찾을 수 없습니다.",
-            "PostgreSQL psql 클라이언트를 설치하거나 PATH를 확인하십시오.",
+            f"PostgreSQL 클라이언트({psql_binary})를 실행할 수 없습니다: {exc}",
+            "PostgreSQL psql 클라이언트를 설치하거나 PATH 및 실행 권한을 확인하십시오.",
             target=psql_binary,
             exit_code=EXIT_USAGE,
         ) from exc

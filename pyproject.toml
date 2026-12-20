@@ -18,3 +18,7 @@ select = ["E4", "E7", "E9", "F", "W", "I", "B", "UP", "C4", "RUF100"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["mechanical_refactor", "tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["mechanical_refactor"]

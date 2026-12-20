@@ -65,11 +65,11 @@ def run_advisor_command(
             shell=False,
             check=False,
         )
-    except FileNotFoundError as exc:
+    except OSError as exc:
         raise CliRuntimeError(
             "ADVISOR_CMD_NOT_FOUND",
-            f"조언자 명령을 찾을 수 없습니다: {argv[0]}",
-            "PATH에 존재하는 실행 파일 경로를 --advisor-cmd에 지정하십시오.",
+            f"조언자 명령을 실행할 수 없습니다: {argv[0]} ({exc})",
+            "PATH에 존재하고 실행 권한이 있는 파일 경로를 --advisor-cmd에 지정하십시오.",
             target=argv[0],
             exit_code=EXIT_USAGE,
         ) from exc

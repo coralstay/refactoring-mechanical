@@ -26,11 +26,15 @@ import unittest
 from pathlib import Path
 
 from mechanical_refactor.pg_engine import (
+    _extract_pg_host,
+    _extract_table_name,
     analyze_pg_alembic_file,
     analyze_pg_sql_file,
+    build_pg_plan,
     run_pg_catalog_verification,
 )
 from mechanical_refactor.runtime import CliRuntimeError
+from mechanical_refactor.scanner import scan_repository
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ENTRYPOINT = REPO_ROOT / "mechanical-refactor.py"
@@ -48,7 +52,7 @@ class TestPgEngine(unittest.TestCase):
             "ALTER TABLE orders ADD COLUMN code TEXT UNIQUE;\n"
             "UPDATE orders SET status = 'NEW';\n"
         )
-        _, rules, engines, unsafe_ddl, missing_lock, _ = analyze_pg_sql_file(
+        signals, rules, engines, unsafe_ddl, missing_lock, _ = analyze_pg_sql_file(
             "migrations/V1__risky.sql", risky_sql, 10
         )
         self.assertEqual(engines, {"postgresql"})
@@ -56,11 +60,14 @@ class TestPgEngine(unittest.TestCase):
         self.assertTrue(missing_lock)
         for expected_rule in ("PG-01", "PG-02", "PG-03", "PG-04", "PG-05", "PG-06", "PG-07", "PG-08", "PG-09", "PG-10"):
             self.assertIn(expected_rule, rules, f"missed {expected_rule}")
+        for sig in signals:
+            self.assertEqual(sig.metric_value, 1)
 
     def test_pg02_detects_concurrently_inside_transaction_and_safe_sql_has_zero_false_positives(self) -> None:
         tx_sql = "SET lock_timeout = '2s';\nBEGIN;\nCREATE INDEX CONCURRENTLY idx_a ON t(a);\nCOMMIT;\n"
-        _, tx_rules, _, _, _, _ = analyze_pg_sql_file("migrations/V2__tx.sql", tx_sql, 4)
+        tx_sigs, tx_rules, _, _, _, _ = analyze_pg_sql_file("migrations/V2__tx.sql", tx_sql, 4)
         self.assertIn("PG-02", tx_rules)
+        self.assertEqual(tx_sigs[0].metric_value, 1)
 
         safe_sql = (
             "SET lock_timeout = '2s';\n"
@@ -89,9 +96,11 @@ class TestPgEngine(unittest.TestCase):
             "    op.create_index('ix_docs_tenant', 'docs', ['tenant_id'])\n"
             "    op.create_foreign_key('fk_docs_org', 'docs', 'orgs', ['org_id'], ['id'])\n"
         )
-        _, rules, unsafe = analyze_pg_alembic_file("platform/alembic/versions/001.py", alembic_code, 6)
+        alembic_sigs, rules, unsafe = analyze_pg_alembic_file("platform/alembic/versions/001.py", alembic_code, 6)
         self.assertTrue(unsafe)
         self.assertTrue({"PG-01", "PG-02", "PG-03", "PG-04", "PG-05"}.issubset(rules))
+        for sig in alembic_sigs:
+            self.assertEqual(sig.metric_value, 1)
 
     def test_pg_plan_cli_generates_three_release_blueprint(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -221,6 +230,111 @@ class TestPgEngine(unittest.TestCase):
             payload = json.loads(proc.stdout)
             self.assertEqual(payload["items"][0]["table"], "ledger_entries")
             self.assertEqual(payload["items"][0]["rules_triggered"], ["PG-01", "PG-02"])
+
+    def test_pg_host_parsing_table_extraction_plan_and_verifier_errors(self) -> None:
+        self.assertEqual(_extract_pg_host("postgresql://u:p@localhost:5432/db/extra"), "localhost")
+        self.assertEqual(_extract_pg_host("postgresql://[::1]:5432/db"), "::1")
+        self.assertEqual(_extract_pg_host("host=prod.internal port=5432 dbname=app"), "prod.internal")
+        self.assertEqual(_extract_pg_host("host=/var/run/postgresql dbname=app"), "/var/run/postgresql")
+
+        # Non-concurrent DROP INDEX, 5 unindexed FK columns (sliced to 4), Alembic upgrade boundary & comment stripping
+        _, drop_rules, _, _, _, _ = analyze_pg_sql_file("V2.sql", "DROP INDEX idx_legacy;\n", 1)
+        self.assertTrue({"PG-01", "PG-02"}.issubset(drop_rules))
+        fk5_sql = "\n".join(
+            f"ALTER TABLE t ADD CONSTRAINT fk_{col} FOREIGN KEY ({col}) REFERENCES r(id) NOT VALID;"
+            for col in ("a_id", "b_id", "c_id", "d_id", "e_id")
+        )
+        fk5_sigs, fk5_rules, _, _, _, _ = analyze_pg_sql_file("V3.sql", "SET lock_timeout='2s';\n" + fk5_sql, 6)
+        self.assertIn("PG-07", fk5_rules)
+        pg07_detail = next(sig.detail for sig in fk5_sigs if "[PG-07]" in sig.detail)
+        self.assertIn("a_id, b_id, c_id, d_id", pg07_detail)
+        self.assertNotIn("e_id", pg07_detail)
+
+        # Line right before def upgrade() must NOT leak into upgrade() body
+        alembic_boundary = (
+            "from alembic import op\n"
+            "# op.drop_table('not_in_upgrade')\n"
+            "def upgrade():\n"
+            "    op.execute(\"SET LOCAL lock_timeout = '2s'\")\n"
+            "    op.create_table('clean_tbl')\n"
+        )
+        _, boundary_rules, _ = analyze_pg_alembic_file("003.py", alembic_boundary, 5)
+        self.assertEqual(boundary_rules, set())
+
+        _, nn_rules, _ = analyze_pg_alembic_file(
+            "002.py",
+            "from alembic import op\ndef upgrade():\n    op.alter_column('users', 'name', nullable=False)\n",
+            3,
+        )
+        self.assertIn("PG-06", nn_rules)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mig = root / "migrations"
+            mig.mkdir()
+            (mig / "V2__alter.sql").write_text(
+                "-- ALTER TABLE comment_only DROP COLUMN x;\nALTER TABLE accounts DROP COLUMN old_c;\n",
+                encoding="utf-8",
+            )
+            (mig / "002_alembic.py").write_text(
+                "def downgrade():\n    op.drop_table('wrong_tbl')\n"
+                "def upgrade():\n    op.drop_column('real_tbl', 'x')\n",
+                encoding="utf-8",
+            )
+            scan = scan_repository(root)
+            plans = build_pg_plan(root, scan)
+            self.assertEqual(len(plans), 1)
+            self.assertEqual(plans[0]["table"], "accounts")
+            self.assertEqual(_extract_table_name(root, "migrations/002_alembic.py"), "real_tbl")
+            self.assertEqual(_extract_table_name(root, "missing.sql"), "target_table")
+
+            # Missing SQL file, missing psql binary, failing catalog query, and '=' in relfilenode
+            with self.assertRaises(CliRuntimeError) as no_sql:
+                run_pg_catalog_verification("postgresql://localhost/db", str(root / "nope.sql"))
+            self.assertEqual(no_sql.exception.code, "PG_SQL_NOT_FOUND")
+
+            with self.assertRaises(CliRuntimeError) as no_psql:
+                run_pg_catalog_verification(
+                    "postgresql://localhost/db",
+                    str(mig / "V2__alter.sql"),
+                    psql_binary="__missing_psql_binary__",
+                )
+            self.assertEqual(no_psql.exception.code, "PSQL_NOT_FOUND")
+
+            fail_psql = root / "fail_psql.py"
+            fail_psql.write_text(f"#!{sys.executable}\nraise SystemExit(2)\n", encoding="utf-8")
+            os.chmod(fail_psql, os.stat(fail_psql).st_mode | stat.S_IXUSR)
+            with self.assertRaises(CliRuntimeError) as cat_fail:
+                run_pg_catalog_verification(
+                    "postgresql://localhost/db",
+                    str(mig / "V2__alter.sql"),
+                    psql_binary=str(fail_psql),
+                )
+            self.assertEqual(cat_fail.exception.code, "PG_CATALOG_QUERY_FAILED")
+
+            eq_psql = root / "eq_psql.py"
+            eq_psql.write_text(
+                f"#!{sys.executable}\nimport sys\n"
+                "if 'pg_class' in ' '.join(sys.argv): print('public.t=1=2')\n"
+                "raise SystemExit(0)\n",
+                encoding="utf-8",
+            )
+            os.chmod(eq_psql, os.stat(eq_psql).st_mode | stat.S_IXUSR)
+            verdict, summary, _ = run_pg_catalog_verification(
+                "postgresql://localhost/db",
+                str(mig / "V2__alter.sql"),
+                psql_binary=str(eq_psql),
+            )
+            self.assertEqual(verdict, "PASS")
+            self.assertEqual(summary["rewritten_tables"], 0)
+            with self.assertRaises(CliRuntimeError) as bad_compat:
+                run_pg_catalog_verification(
+                    "postgresql://localhost/db",
+                    str(mig / "V2__alter.sql"),
+                    compat_old_sql=str(root / "missing_compat.sql"),
+                    psql_binary=str(eq_psql),
+                )
+            self.assertEqual(bad_compat.exception.code, "PG_SQL_NOT_FOUND")
 
 
 if __name__ == "__main__":

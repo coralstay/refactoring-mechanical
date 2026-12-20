@@ -484,7 +484,7 @@ def run_baseline_command(
         )
         passed = process.returncode == 0
         detail = f"exit_code={process.returncode}"
-    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+    except (OSError, subprocess.TimeoutExpired) as exc:
         passed = False
         detail = str(exc)
 

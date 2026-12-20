@@ -28,13 +28,24 @@ from mechanical_refactor.runtime import CliRuntimeError
 from mechanical_refactor.scanner import scan_repository
 from mechanical_refactor.selector import select_strategies
 from mechanical_refactor.session import (
+    AFTER_FILE_NAME,
+    BEFORE_FILE_NAME,
+    SESSION_FILE_NAME,
+    canonical_json_bytes,
     enforce_pg_release_order,
+    inspect_session_status,
+    load_session,
     record_pg_plan_step,
     record_preflight_step,
     record_scan_step,
     record_select_step,
     record_verify_step,
+    require_preflight_ready,
+    require_scan_sealed,
+    require_select_sealed,
+    reset_session,
     resolve_session_dir,
+    sha256_bytes,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -312,6 +323,140 @@ class TestSessionWorkflow(unittest.TestCase):
             _, alembic_rules, alembic_unsafe = analyze_pg_alembic_file("0001_init.py", init_alembic, 6)
             self.assertEqual(alembic_rules, set())
             self.assertFalse(alembic_unsafe)
+
+    def test_session_unit_invariants_corrupted_missing_and_verify_cli_errors(self) -> None:
+        # Canonical 2-space indent & trailing newline
+        encoded = canonical_json_bytes({"b": 2, "a": 1}).decode("utf-8")
+        self.assertEqual(encoded, '{\n  "a": 1,\n  "b": 2\n}\n')
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._create_verified_repo(root)
+            custom_dir = resolve_session_dir(root, str(root / "custom_sess"))
+
+            # Inactive status before preflight
+            inactive = inspect_session_status(root, custom_dir)
+            self.assertFalse(inactive["active"])
+            self.assertIn("preflight", inactive["next_command"])
+
+            # Empty reset reports ALREADY_EMPTY
+            empty_reset = reset_session(custom_dir)
+            self.assertEqual(empty_reset["status"], "ALREADY_EMPTY")
+
+            # Corrupted and invalid-schema session.json rejected
+            custom_dir.mkdir(parents=True)
+            (custom_dir / SESSION_FILE_NAME).write_text("{corrupt", encoding="utf-8")
+            with self.assertRaises(CliRuntimeError) as corr:
+                load_session(custom_dir)
+            self.assertEqual(corr.exception.code, "SESSION_FILE_CORRUPTED")
+
+            (custom_dir / SESSION_FILE_NAME).write_text('{"schema_version": 99}', encoding="utf-8")
+            with self.assertRaises(CliRuntimeError) as bad_schema:
+                load_session(custom_dir)
+            self.assertEqual(bad_schema.exception.code, "SESSION_SCHEMA_INVALID")
+
+            # Failed preflight blocks Step 1 scan
+            state = record_preflight_step(
+                root,
+                custom_dir,
+                {
+                    "head_commit": "abc123",
+                    "readiness_grade": "L0_UNMEASURED",
+                    "readiness_score": 0,
+                    "verdict": "FAIL",
+                    "baseline_commands": [],
+                    "baseline_runs": [],
+                    "has_db": False,
+                },
+            )
+            self.assertEqual(len(state["session_id"]), 12)
+            self.assertEqual(state["pg_releases"], {})
+            with self.assertRaises(CliRuntimeError) as pre_fail:
+                require_preflight_ready(root, custom_dir)
+            self.assertEqual(pre_fail.exception.code, "STEP_ORDER_VIOLATION")
+
+            # Passing preflight -> scan -> missing before.json raises SESSION_ARTIFACT_MISSING
+            db_state = record_preflight_step(
+                root,
+                custom_dir,
+                {
+                    "head_commit": "abc123",
+                    "readiness_grade": "L2_VERIFIED",
+                    "readiness_score": 55,
+                    "verdict": "PASS",
+                    "baseline_commands": [f"{sys.executable} -B -m unittest discover -s tests"],
+                    "baseline_runs": [{"command": "unittest", "status": "PASS", "detail": "exit_code=0"}],
+                    "has_db": True,
+                },
+            )
+            self.assertEqual(
+                db_state["pg_releases"],
+                {"expand": "PENDING", "migrate": "PENDING", "contract": "PENDING"},
+            )
+            record_scan_step(root, custom_dir, {"repo_path": str(root), "head_commit": "abc123", "signals": []})
+            (custom_dir / BEFORE_FILE_NAME).unlink()
+            missing_status = inspect_session_status(root, custom_dir)
+            self.assertEqual(missing_status["artifact_integrity"][0]["status"], "MISSING")
+            with self.assertRaises(CliRuntimeError) as missing_err:
+                require_scan_sealed(root, custom_dir)
+            self.assertEqual(missing_err.exception.code, "SESSION_ARTIFACT_MISSING")
+
+            # Re-seal scan -> select -> verify with and without after_payload
+            before_dict = scan_repository(root).to_dict()
+            record_scan_step(root, custom_dir, before_dict)
+            with self.assertRaises(CliRuntimeError) as no_sel:
+                require_select_sealed(root, custom_dir)
+            self.assertEqual(no_sel.exception.code, "STEP_ORDER_VIOLATION")
+            sel_state = record_select_step(root, custom_dir, {"items": []}, ["HYG-01"], [])
+            self.assertIsNotNone(sel_state)
+            self.assertEqual(sel_state["current_step"], "select")
+
+            with self.assertRaises(CliRuntimeError) as bad_rel:
+                enforce_pg_release_order(load_session(custom_dir) or {}, "invalid_stage")
+            self.assertEqual(bad_rel.exception.code, "INVALID_PG_RELEASE")
+
+            ver_no_after = record_verify_step(root, custom_dir, verdict="PASS", checks=[], after_payload=None)
+            self.assertEqual(ver_no_after["steps"]["verify"]["after_sha256"], "")
+            ver_with_after = record_verify_step(
+                root, custom_dir, verdict="PASS", checks=[], after_payload=before_dict
+            )
+            after_path = custom_dir / AFTER_FILE_NAME
+            self.assertTrue(after_path.is_file())
+            self.assertEqual(
+                ver_with_after["steps"]["verify"]["after_sha256"],
+                sha256_bytes(after_path.read_bytes()),
+            )
+
+            # CLI forged --before in stateful verify rejected with SESSION_ARTIFACT_TAMPERED
+            forged = root / "forged.json"
+            forged_data = dict(before_dict)
+            forged_data["repo_name"] = "forged_repo"
+            forged.write_text(json.dumps(forged_data), encoding="utf-8")
+            after_file = root / "after_tmp.json"
+            after_file.write_text(json.dumps(before_dict), encoding="utf-8")
+            forge_proc = self._run(
+                "verify",
+                str(root),
+                "--session-dir",
+                str(custom_dir),
+                "--before",
+                str(forged),
+                "--after",
+                str(after_file),
+                "--json",
+            )
+            self.assertEqual(forge_proc.returncode, 1)
+            self.assertEqual(json.loads(forge_proc.stdout)["error"]["code"], "SESSION_ARTIFACT_TAMPERED")
+
+            # Stateless verify CLI input validation errors
+            for bad_args, expected_code in (
+                (("verify", "--stateless", "--json"), "VERIFY_INPUT_REQUIRED"),
+                (("verify", "--stateless", "--before", str(after_file), "--json"), "VERIFY_SNAPSHOT_PAIR_REQUIRED"),
+                (("verify", "--stateless", "--pg-dsn", "postgresql://localhost/db", "--json"), "PG_VERIFY_ARGS_REQUIRED"),
+            ):
+                err_proc = self._run(*bad_args)
+                self.assertEqual(err_proc.returncode, 2, bad_args)
+                self.assertEqual(json.loads(err_proc.stdout)["error"]["code"], expected_code)
 
 
 if __name__ == "__main__":

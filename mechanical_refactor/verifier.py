@@ -145,7 +145,7 @@ def _run_test_gate(
         )
         command_passed = process.returncode == 0
         detail = f"exit_code={process.returncode}"
-    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+    except (OSError, subprocess.TimeoutExpired) as exc:
         command_passed = False
         detail = str(exc)
 
