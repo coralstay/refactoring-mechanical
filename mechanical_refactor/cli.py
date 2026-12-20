@@ -1,5 +1,5 @@
 # ---
-# title: refactor-selector-cli
+# title: mechanical-refactor-cli
 # description: CLI-01~CLI-09 및 AE-01~AE-09 준수 기계적 리팩토링 전략 선택기 명령줄 인터페이스 라우터
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
@@ -22,14 +22,14 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from refactor_selector import TOOL_NAME, __version__
-from refactor_selector import advisor as advisor_mod
-from refactor_selector import catalog as catalog_mod
-from refactor_selector import session as session_store
-from refactor_selector.models import RepoScanResult, StrategyDecision
-from refactor_selector.pg_engine import build_pg_plan
-from refactor_selector.preflight import DEFAULT_BASELINE_TIMEOUT, run_baseline_commands
-from refactor_selector.runtime import (
+from mechanical_refactor import TOOL_NAME, __version__
+from mechanical_refactor import advisor as advisor_mod
+from mechanical_refactor import catalog as catalog_mod
+from mechanical_refactor import session as session_store
+from mechanical_refactor.models import RepoScanResult, StrategyDecision
+from mechanical_refactor.pg_engine import build_pg_plan
+from mechanical_refactor.preflight import DEFAULT_BASELINE_TIMEOUT, run_baseline_commands
+from mechanical_refactor.runtime import (
     EXIT_FAIL,
     EXIT_OK,
     EXIT_SIGINT,
@@ -45,16 +45,21 @@ from refactor_selector.runtime import (
     write_error,
     write_json_envelope,
 )
-from refactor_selector.scanner import scan_repository
-from refactor_selector.selector import (
+from mechanical_refactor.scanner import scan_repository
+from mechanical_refactor.selector import (
     build_advisor_packet,
     scan_result_from_dict,
     select_strategies,
 )
-from refactor_selector.verifier import DEFAULT_TEST_TIMEOUT
-from refactor_selector.workflow_cli import execute_verify_command, handle_session_command
+from mechanical_refactor.verifier import DEFAULT_TEST_TIMEOUT
+from mechanical_refactor.workflow_cli import execute_verify_command, handle_session_command
 
-ROOT_HELP_TEXT = f"""{TOOL_NAME} — 다언어·데이터베이스 기계적 리팩토링 전략 선택기
+ROOT_HELP_TEXT = f"""{TOOL_NAME} — 기계적 리팩토링(Mechanical Refactoring) 전용 전략 선택·순서 강제 검증기
+
+Scope:
+  본 도구는 외부 행위를 100% 보존하는 기계적 리팩토링만 다룹니다.
+  비즈니스 규칙·경계 컨텍스트를 변경하는 도메인 리팩토링(Domain Refactoring)과는
+  반드시 구분해 별도 커밋·설계 승인 절차로 분리 수행하십시오.
 
 Usage:
   {TOOL_NAME} <command> [options] [arguments...]
@@ -84,7 +89,7 @@ Options:
   --json                     RFC 8259 JSON 파이프 봉투 출력 (--format json 단축)
   --from-stdin               표준 입력(scan JSON 봉투 또는 경로 줄)에서 대상 수신
   --stateless                세션 순서 잠금을 우회하는 읽기 전용 진단 모드 (파일 기록 0건)
-  --session-dir DIR          세션 상태 원장 디렉터리 직접 지정 (기본값: <repo>/.refactor-selector)
+  --session-dir DIR          세션 상태 원장 디렉터리 직접 지정 (기본값: <repo>/.mechanical-refactor)
   --dry-run                  읽기 전용 미리보기 모드 유지 (부작용 0건)
   --strict                   경고(WARN) 또는 차단 조건을 실패(종료 코드 1)로 승격
 
@@ -801,7 +806,7 @@ def _handle_fast_root_flags(raw_argv: list[str]) -> int | None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run refactor-selector CLI and return POSIX exit code."""
+    """Run mechanical-refactor CLI and return POSIX exit code."""
     install_signal_guards()
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     output_format = "json" if ("--json" in raw_argv or "--format=json" in raw_argv) else "text"

@@ -1,5 +1,5 @@
 # ---
-# title: refactor-selector-preflight
+# title: mechanical-refactor-preflight
 # description: 0단계 테스트 계층·커버리지·변이·정적 게이트·성능 실측 도구 준비도(L0~L3) 진단 및 선택적 기준선 실행 엔진
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
@@ -23,8 +23,8 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from refactor_selector.models import MeasurementReadiness
-from refactor_selector.runtime import EXIT_USAGE, CliRuntimeError
+from mechanical_refactor.models import MeasurementReadiness
+from mechanical_refactor.runtime import EXIT_USAGE, CliRuntimeError
 
 DEFAULT_BASELINE_TIMEOUT = 120
 

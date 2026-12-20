@@ -22,10 +22,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from refactor_selector.advisor import run_advisor_command, validate_and_merge_advice
-from refactor_selector.catalog import SUPPORTED_FRAMEWORKS, SUPPORTED_LANGUAGES
-from refactor_selector.scanner import scan_repository
-from refactor_selector.selector import build_advisor_packet, select_strategies
+from mechanical_refactor.advisor import run_advisor_command, validate_and_merge_advice
+from mechanical_refactor.catalog import SUPPORTED_FRAMEWORKS, SUPPORTED_LANGUAGES
+from mechanical_refactor.scanner import scan_repository
+from mechanical_refactor.selector import build_advisor_packet, select_strategies
 
 
 class TestScannerAndAdvisor(unittest.TestCase):

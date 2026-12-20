@@ -25,15 +25,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from refactor_selector.pg_engine import (
+from mechanical_refactor.pg_engine import (
     analyze_pg_alembic_file,
     analyze_pg_sql_file,
     run_pg_catalog_verification,
 )
-from refactor_selector.runtime import CliRuntimeError
+from mechanical_refactor.runtime import CliRuntimeError
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ENTRYPOINT = REPO_ROOT / "refactor-selector.py"
+ENTRYPOINT = REPO_ROOT / "mechanical-refactor.py"
 
 
 class TestPgEngine(unittest.TestCase):

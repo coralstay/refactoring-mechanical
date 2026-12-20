@@ -19,14 +19,14 @@ from __future__ import annotations
 import json
 import unittest
 
-from refactor_selector.catalog import (
+from mechanical_refactor.catalog import (
     STRATEGIES,
     SUPPORTED_FRAMEWORKS,
     SUPPORTED_LANGUAGES,
     list_strategies,
     strategy_map,
 )
-from refactor_selector.models import (
+from mechanical_refactor.models import (
     DatabaseSignals,
     FileSignal,
     GitHotspot,
@@ -35,7 +35,7 @@ from refactor_selector.models import (
     RepoScanResult,
     TestSafety,
 )
-from refactor_selector.selector import build_advisor_packet, select_strategies
+from mechanical_refactor.selector import build_advisor_packet, select_strategies
 
 
 class TestCatalogAndSelector(unittest.TestCase):

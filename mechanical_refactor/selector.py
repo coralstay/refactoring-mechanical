@@ -1,5 +1,5 @@
 # ---
-# title: refactor-selector-selector
+# title: mechanical-refactor-selector
 # description: 스캔 사실 원장 기반 순수 함수형 기계적 리팩토링 전략 선택기 및 대규모 언어 모델 조언 패킷 생성기
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
@@ -19,8 +19,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from refactor_selector.catalog import STRATEGIES
-from refactor_selector.models import (
+from mechanical_refactor.catalog import STRATEGIES
+from mechanical_refactor.models import (
     DEFAULT_UNMEASURED_READINESS,
     DatabaseSignals,
     FileSignal,
@@ -418,6 +418,7 @@ def build_advisor_packet(
     blocked = [item for item in decisions if item.eligibility == "BLOCKED_BY_PREREQUISITE"]
     return {
         "schema_version": 1,
+        "scope_policy": "MECHANICAL_REFACTORING_ONLY",
         "repo_name": scan.repo_name,
         "head_commit": scan.head_commit,
         "languages": [profile.to_dict() for profile in scan.languages],
@@ -441,6 +442,8 @@ def build_advisor_packet(
             for item in recommended
         ],
         "advisor_instructions": (
+            "본 도구는 외부 행위를 100% 보존하는 기계적 리팩토링(Mechanical Refactoring)만 다룹니다. "
+            "비즈니스 로직·도메인 모델 재설계(Domain Refactoring)는 제안하지 말고 별도 작업으로 분리하십시오. "
             "allowed_strategy_ids 중에서만 최종 실행 전략을 선택하고, blocked_strategy_ids는 "
             "절대 선택하지 마십시오. 응답은 schemas/refactor-advisor.v1.schema.json 형식의 "
             "순수 UTF-8 JSON 객체만 반환하십시오."

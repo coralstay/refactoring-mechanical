@@ -1,6 +1,6 @@
 ---
-title: refactor-selector-docs-index
-description: refactor-selector 저장소의 아키텍처 가이드, 보안 경계, 명령줄 규칙 정본 미러, 도메인 스키마 전체 색인
+title: mechanical-refactor-docs-index
+description: mechanical-refactor 저장소의 아키텍처 가이드, 보안 경계, 명령줄 규칙 정본 미러, 도메인 스키마 전체 색인
 authors: [coralstay, ai-antigravity]
 license: AGPL-3.0-only
 status: draft
@@ -8,7 +8,7 @@ created_date: '2026-12-20'
 updated_date: '2026-12-20'
 ---
 
-# refactor-selector 전체 문서 색인
+# mechanical-refactor 전체 문서 색인
 
 <!-- [왜] 저장소 루트와 docs/·references/·schemas/ 아래에 분산된 설계서, 보안 경계, 기존 CLI 규칙 미러, 도메인 스키마를 단일 색인으로 묶어 탐색 비용을 낮춘다. -->
 <!-- [동작] docsync v2 cli_engine 필수 문서 역할(architecture·cli_contract·security·docs_index·verification·references)과 보조 스키마 경로를 표로 정리한다. -->
@@ -38,4 +38,4 @@ updated_date: '2026-12-20'
 | [`schemas/refactor-selection.v1.schema.json`](../schemas/refactor-selection.v1.schema.json) | `select` 서브커맨드 전략 판정 레코드 계약 |
 | [`schemas/refactor-pg-plan.v1.schema.json`](../schemas/refactor-pg-plan.v1.schema.json) | `pg-plan` 서브커맨드 PostgreSQL 3-릴리스 무중단 청사진 계약 |
 | [`schemas/refactor-advisor.v1.schema.json`](../schemas/refactor-advisor.v1.schema.json) | `advise` 서브커맨드 외부 대규모 언어 모델 JSON 응답 계약 |
-| [`schemas/refactor-session.v1.schema.json`](../schemas/refactor-session.v1.schema.json) | `session` 순서 강제 원장(`.refactor-selector/session.json`) 및 `SHA-256` 봉인 계약 |
+| [`schemas/refactor-session.v1.schema.json`](../schemas/refactor-session.v1.schema.json) | `session` 순서 강제 원장(`.mechanical-refactor/session.json`) 및 `SHA-256` 봉인 계약 |

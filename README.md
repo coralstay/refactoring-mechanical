@@ -1,6 +1,6 @@
 ---
-title: refactor-selector
-description: 독트리(freeride) 및 배포 서비스 전수 13개 언어군·8개 프레임워크·DB 테이블 리팩토링 기반 결정론적 기계적 리팩토링 전략 선택기 명령줄 인터페이스
+title: mechanical-refactor
+description: 기계적 리팩토링(Mechanical Refactoring) 전용 전략 선택·순서 강제 검증 명령줄 인터페이스 (도메인·비즈니스 로직 리팩토링 제외)
 authors: [coralstay, ai-antigravity]
 license: AGPL-3.0-only
 status: draft
@@ -8,22 +8,33 @@ created_date: '2026-12-20'
 updated_date: '2026-12-20'
 ---
 
-# refactor-selector
+# mechanical-refactor
 
 <!-- [왜] 다중 저장소에 흩어진 다언어 코드와 데이터베이스 스키마에 감이나 임의 프롬프트로 리팩토링을 적용하면 행위 손상·락 장애·재현성 붕괴가 발생하므로 결정론적 계측·전략 선택·검증 게이트를 단일 명령줄 도구로 고정한다. -->
 <!-- [동작] 0단계 측정·테스트 준비도 점검(preflight)으로 테스트 계층·커버리지·변이·정적·실측 도구 유무(L0~L3)를 먼저 판정하고, 저장소를 읽기 전용으로 스캔(scan)해 27종 기계적 리팩토링 전략을 순위화·차단(select)한 뒤, 외부 대규모 언어 모델 파이프 조언(advise)과 사후 행위 보존 게이트(verify)로 검증한다. -->
-<!-- [확인] python3 -B -m unittest discover -s tests -v, /usr/bin/python3 -B -m unittest discover -s tests -v, cli-audit ./refactor-selector.py --help-contract --broken-pipe --strict, ruff check ., source-header lint --strict ., docsync check . --strict 통과로 확인한다. -->
+<!-- [확인] python3 -B -m unittest discover -s tests -v, /usr/bin/python3 -B -m unittest discover -s tests -v, cli-audit ./mechanical-refactor.py --help-contract --broken-pipe --strict, ruff check ., source-header lint --strict ., docsync check . --strict 통과로 확인한다. -->
 <!-- [한계] 본 도구는 전략 진단·선택·조언 가드레일·사후 검증까지만 수행하는 읽기 전용 엔진이며, 실제 소스 코드 변환은 언어별 정적 도구(ruff·clang-tidy·openrewrite·pgroll 등)와 코딩 에이전트에 위임한다. -->
 
-- **소개**: `Python(FastAPI·Alembic)`, `C`, `C++`, `Java(Spring Boot)`, `Kotlin`, `JavaScript`, `TypeScript(React·Next.js)`, `HTML/CSS`, `C#/Blazor`, `Swift`, `SQL/데이터베이스 테이블`, `POSIX Shell`, `HCL/YAML` 13개 언어군과 8개 프레임워크를 대상으로 저장소별 기계적 리팩토링 전략을 결정론적으로 계측·선택하고, 외부 `Large Language Model (대규모 언어 모델)` 또는 코딩 에이전트의 파이프 조언을 안전 가드레일로 검증하는 무의존성 Python 3.9+ 명령줄 인터페이스입니다.
-- **실측 · 특징**: 시스템 Python 3.9 이상 표준 라이브러리 전용(외부 의존성 0개 · 네트워크/API 직접 호출 0건), **0~4단계 순서 강제 세션 상태 머신**(`.refactor-selector/session.json` · `SHA-256` 산출물 봉인 · `STEP_ORDER_VIOLATION` 차단 · `--stateless` 읽기 전용 진단), 0단계 `preflight`(`L0`~`L3`) 모노레포 다중 기준선 테스트 실행, **PostgreSQL 단일 고정** 정적 규칙(`PG-01`~`PG-10`)·3-릴리스 순서 잠금(`expand->migrate->contract`)·`relfilenode` 실측 게이트, 13개 언어군 · 8개 프레임워크 · 27종 전략, `CLI-01`~`CLI-09` 및 `AE-01`~`AE-09` 규격 준수.
-- **설치 · CLI**: `./refactor-selector.py` (`preflight`, `catalog`, `scan`, `select`, `pg-plan`, `advise`, `verify`, `session`) · [`schemas/`](schemas/) 도메인 계약 6종 · [`references/`](references/README.md) 워크스페이스 규칙 정본 12종 + 독트리 자료 3종
+- **소개**: **기계적 리팩토링(Mechanical Refactoring) 전용** 무의존성 Python 3.9+ 명령줄 인터페이스입니다. 외부 행위를 100% 보존하는 구조·위생·안전망·PostgreSQL 락 안전 변환만 다루며, 비즈니스 규칙·경계 컨텍스트를 바꾸는 **도메인 리팩토링(Domain Refactoring)과는 반드시 구분해 분리 사용**합니다(`Python(FastAPI·Alembic)`, `C`, `C++`, `Java(Spring Boot)`, `Kotlin`, `JavaScript`, `TypeScript(React·Next.js)`, `HTML/CSS`, `C#/Blazor`, `Swift`, `PostgreSQL SQL`, `POSIX Shell`, `HCL/YAML` 13개 언어군 · 8개 프레임워크 지원).
+- **실측 · 특징**: 시스템 Python 3.9 이상 표준 라이브러리 전용(외부 의존성 0개 · 네트워크/API 직접 호출 0건), **0~4단계 순서 강제 세션 상태 머신**(`.mechanical-refactor/session.json` · `SHA-256` 산출물 봉인 · `STEP_ORDER_VIOLATION` 차단 · `--stateless` 읽기 전용 진단), 0단계 `preflight`(`L0`~`L3`) 모노레포 다중 기준선 테스트 실행, **PostgreSQL 단일 고정** 정적 규칙(`PG-01`~`PG-10`)·3-릴리스 순서 잠금(`expand->migrate->contract`)·`relfilenode` 실측 게이트, 13개 언어군 · 8개 프레임워크 · 27종 전략, `CLI-01`~`CLI-09` 및 `AE-01`~`AE-09` 규격 준수.
+- **설치 · CLI**: `./mechanical-refactor.py` (`preflight`, `catalog`, `scan`, `select`, `pg-plan`, `advise`, `verify`, `session`) · [`schemas/`](schemas/) 도메인 계약 6종 · [`references/`](references/README.md) 워크스페이스 규칙 정본 12종 + 독트리 자료 3종
 - **설계 · 운영 문서**: [상세 아키텍처 · 운영 가이드 (`docs/GUIDE.md`)](docs/GUIDE.md) · [보안 · 파이프 경계 (`docs/security-boundary.md`)](docs/security-boundary.md) · [통합 도움말 · 입출력 규격 (`references/cli-standards/03-unified-help-and-io-spec.md`)](references/cli-standards/03-unified-help-and-io-spec.md) · [전체 문서 색인 (`docs/README.md`)](docs/README.md)
 - **실측 · 근거**: [표준 검증 리포트 (`docs/docsync/VERIFICATION.md`)](docs/docsync/VERIFICATION.md) · [단일 사실 원장 (`docs/docsync/facts.v1.json`)](docs/docsync/facts.v1.json) · [참고 정본 (`references/README.md`)](references/README.md) · [`LICENSE`](LICENSE)
 
 ---
 
 ## 1. 핵심 구조
+
+### 기계적 리팩토링 전용 (도메인 리팩토링 분리 원칙)
+
+**이 도구는 기계적 리팩토링(Mechanical Refactoring)만 다룹니다.** 기계적 리팩토링과 도메인(비즈니스 로직) 리팩토링은 판단 근거와 검증 수단이 다르므로 같은 커밋·작업 단위에 섞지 않고 **1차 기계적 리팩토링 완료 -> 2차 도메인 리팩토링 별도 수행** 순서로 분리해 사용해야 합니다.
+
+| 구분 | 기계적 리팩토링 (본 도구 전담) | 도메인 · 비즈니스 로직 리팩토링 (본 도구 범위 외) |
+| :--- | :--- | :--- |
+| **핵심 원칙** | 외부 입출력·부수효과·데이터 계약 **100% 보존** | 업무 규칙·상태 전이·경계 컨텍스트·엔티티 책임 재설계 |
+| **판단 근거** | Abstract Syntax Tree (추상 구문 트리), 중첩·길이, 타입, PostgreSQL 락 규칙(`PG-01`~`PG-10`) | 요구사항 명세, 도메인 용어, 조직·서비스 변경 축(본질적 중복 vs 우발적 중복) |
+| **검증 게이트** | 기준선 테스트 통과, 계약 차분 0건, `relfilenode` 불변, 쿼리 결과 동등 | 요구사항 명세(`req-lint`), Architecture Decision Record (아키텍처 결정 기록), 설계자 승인 |
+| **작업 순서** | **선행(1차)**: `mechanical-refactor` 0~4단계로 안전망·구조 정리 완료 | **후행(2차)**: 정돈된 경계 위에서 별도 설계 승인 및 별도 커밋으로 수행 |
 
 ```mermaid
 flowchart LR
@@ -51,9 +62,9 @@ flowchart LR
 ## 2. 저장소 구조
 
 ```text
-refactor-selector/
-├── refactor-selector.py             # 최상위 실행 명령줄 인터페이스 진입점 (Python 3.9+, 0755)
-├── refactor_selector/               # 함수형 코어 · 명령형 셸 분리 패키지 (13개 모듈)
+mechanical-refactor/
+├── mechanical-refactor.py             # 최상위 실행 명령줄 인터페이스 진입점 (Python 3.9+, 0755)
+├── mechanical_refactor/               # 함수형 코어 · 명령형 셸 분리 패키지 (13개 모듈)
 │   ├── __init__.py · models.py      # 버전 · 불변 도메인 모델 (MeasurementReadiness 포함)
 │   ├── runtime.py                   # CLI-01~CLI-09 런타임 · NO_COLOR · 살균 · SIGPIPE 141
 │   ├── catalog.py                   # 13개 언어군 · 8개 프레임워크 · 27종 전략 정본
@@ -61,7 +72,7 @@ refactor-selector/
 │   ├── session.py                   # 0~4단계 순서 강제 상태 머신 · SHA-256 봉인 · PG 릴리스 잠금
 │   ├── pg_engine.py                 # PostgreSQL 단일 고정 PG-01~10 · pg-plan · relfilenode 실측 게이트
 │   ├── analyzers.py                 # Python/FastAPI · React/Next · HTML/CSS · Blazor · Swift 정적 분석기
-│   ├── scanner.py                   # 외부 참조(references/oss-src/ref)·.refactor-selector 격리 스캐너
+│   ├── scanner.py                   # 외부 참조(references/oss-src/ref)·.mechanical-refactor 격리 스캐너
 │   ├── selector.py                  # 순수 함수형 전략 선택기 · L0/L1 안전망 차단 · advisor_packet
 │   ├── advisor.py                   # 외부 LLM 파이프 어댑터 · 환각/차단 전략 강행 거부 가드레일
 │   ├── verifier.py                  # 전후 스캔 차분 · 다중 테스트 명령 행위 보존 검증 게이트
@@ -81,30 +92,30 @@ refactor-selector/
 
 ```bash
 # 0) 0단계 테스트 강도·커버리지·정적·실측 준비도(L0~L3) 및 실제 기준선 테스트 통과 기록
-./refactor-selector.py preflight /path/to/repo --run-baseline --json
+./mechanical-refactor.py preflight /path/to/repo --run-baseline --json
 
 # 1) 1단계 기준선 스냅샷 봉인 (0단계 미통과 시 STEP_ORDER_VIOLATION으로 차단)
-./refactor-selector.py scan /path/to/repo --json
+./mechanical-refactor.py scan /path/to/repo --json
 
 # 2) 2단계 전략 선별·차단 및 대규모 언어 모델 조언 패킷 생성
-./refactor-selector.py select /path/to/repo --emit-advisor-packet --json
+./mechanical-refactor.py select /path/to/repo --emit-advisor-packet --json
 
 # 3) 3단계(선택) 외부 코딩 에이전트 JSON 조언 가드레일 검증 / 3b단계 PostgreSQL 3-릴리스 청사진
-./refactor-selector.py advise /path/to/repo --advisor-input advice.json --json
-./refactor-selector.py pg-plan /path/to/repo --json
+./mechanical-refactor.py advise /path/to/repo --advisor-input advice.json --json
+./mechanical-refactor.py pg-plan /path/to/repo --json
 
 # 4) 4단계 리팩토링 완료 후 봉인 before.json 대조 + 0단계 기준선 테스트 자동 재실행
-./refactor-selector.py verify /path/to/repo --strict --json
+./mechanical-refactor.py verify /path/to/repo --strict --json
 # PostgreSQL 3-릴리스 순서 강제 실측 (expand -> migrate -> contract)
-./refactor-selector.py verify /path/to/repo --pg-release expand --pg-dsn "postgresql://localhost:5432/testdb" --pg-sql V6__expand.sql --json
+./mechanical-refactor.py verify /path/to/repo --pg-release expand --pg-dsn "postgresql://localhost:5432/testdb" --pg-sql V6__expand.sql --json
 
 # 5) 세션 상태·SHA-256 무결성 조회 및 초기화 (단순 읽기 전용 진단은 --stateless 명시)
-./refactor-selector.py session status /path/to/repo --json
-./refactor-selector.py session reset /path/to/repo --dry-run --json
+./mechanical-refactor.py session status /path/to/repo --json
+./mechanical-refactor.py session reset /path/to/repo --dry-run --json
 
 # 6) 테스트 · 블랙박스 CLI 계약 감사 · 린트 · 문서 정합성 일괄 검증
 python3 -B -m unittest discover -s tests -v
-cli-audit ./refactor-selector.py --help-contract --broken-pipe --strict
+cli-audit ./mechanical-refactor.py --help-contract --broken-pipe --strict
 ruff check . && source-header lint --strict . && docsync check . --strict
 ```
 
@@ -125,5 +136,5 @@ ruff check . && source-header lint --strict . && docsync check . --strict
 
 ## 5. 적용 경계 및 라이선스
 
-- **적용 경계**: 비즈니스 규칙 변경·도메인 모델 재설계 같은 비기계적 변경은 범위에서 제외합니다. 데이터베이스 리팩토링 엔진은 **PostgreSQL 단일 고정**이며 MySQL·Oracle·SQLite 락 규칙은 다루지 않습니다. 운영 데이터베이스 접속은 기본 차단되며(`--pg-dsn` 로컬 호스트 강제), 내부에 원격 `HTTP` 응용 프로그래밍 인터페이스 호출이나 인증 키를 포함하지 않습니다(`AE-09`).
+- **적용 경계**: **기계적 리팩토링(Mechanical Refactoring) 전용 도구**입니다. 비즈니스 규칙 변경·도메인 모델·경계 컨텍스트 재설계 같은 **도메인 리팩토링(Domain Refactoring)**은 범위에서 명시적으로 제외하며, 반드시 기계적 리팩토링과 분리된 별도 설계 승인·커밋으로 수행해야 합니다. 데이터베이스 리팩토링 엔진은 **PostgreSQL 단일 고정**이며 MySQL·Oracle·SQLite 락 규칙은 다루지 않습니다. 운영 데이터베이스 접속은 기본 차단되며(`--pg-dsn` 로컬 호스트 강제), 내부에 원격 `HTTP` 응용 프로그래밍 인터페이스 호출이나 인증 키를 포함하지 않습니다(`AE-09`).
 - **라이선스**: 본 저장소는 `GNU AGPL-3.0-only` 라이선스를 따릅니다([`LICENSE`](LICENSE)).

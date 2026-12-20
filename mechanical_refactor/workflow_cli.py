@@ -1,5 +1,5 @@
 # ---
-# title: refactor-selector-workflow-cli
+# title: mechanical-refactor-workflow-cli
 # description: session status/reset 핸들러와 순서 강제 verify 실행 모드를 분리해 명령줄 복잡도를 제어하는 어댑터 모듈
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
@@ -10,18 +10,18 @@
 # [왜] cli.py에 세션 조회·초기화 및 상태 기반 verify·PostgreSQL 릴리스 순서 강제 로직이 집중되면 함수 길이와 순환 복잡도 한계(FF-01~FF-03)를 초과하므로 전용 워크플로 어댑터 모듈로 분리한다.
 # [동작] 입력: CLI 파싱 인자 및 출력 형식 → 처리: session status/reset 실행, 상태 기반 verify(봉인 before.json 무결성 검증·전 스택 기준선 명령 재실행·PG 릴리스 순서 강제) 또는 --stateless 읽기 전용 verify 실행 → 출력: 평문·JSON·NDJSON 및 POSIX 종료 코드.
 # [확인] tests/test_session_workflow.py, arch-fitness.py --strict 및 cli-audit --strict 통과로 검증한다.
-# [한계] 실제 코드 편집은 수행하지 않으며 세션 상태 원장(.refactor-selector/session.json)과 검증 게이트 판정만 담당한다.
+# [한계] 실제 코드 편집은 수행하지 않으며 세션 상태 원장(.mechanical-refactor/session.json)과 검증 게이트 판정만 담당한다.
 
-"""Session subcommand and order-enforced verify helpers for refactor-selector CLI."""
+"""Session subcommand and order-enforced verify helpers for mechanical-refactor CLI."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
 
-from refactor_selector import TOOL_NAME
-from refactor_selector.pg_engine import run_pg_catalog_verification
-from refactor_selector.runtime import (
+from mechanical_refactor import TOOL_NAME
+from mechanical_refactor.pg_engine import run_pg_catalog_verification
+from mechanical_refactor.runtime import (
     EXIT_FAIL,
     EXIT_OK,
     EXIT_USAGE,
@@ -30,9 +30,9 @@ from refactor_selector.runtime import (
     stream_ndjson_records,
     write_json_envelope,
 )
-from refactor_selector.scanner import scan_repository
-from refactor_selector.selector import scan_result_from_dict
-from refactor_selector.session import (
+from mechanical_refactor.scanner import scan_repository
+from mechanical_refactor.selector import scan_result_from_dict
+from mechanical_refactor.session import (
     canonical_json_bytes,
     enforce_pg_release_order,
     inspect_session_status,
@@ -42,7 +42,7 @@ from refactor_selector.session import (
     resolve_session_dir,
     sha256_bytes,
 )
-from refactor_selector.verifier import load_scan_snapshot, verify_refactoring
+from mechanical_refactor.verifier import load_scan_snapshot, verify_refactoring
 
 
 def _ensure_repo_dir(target: str) -> Path:

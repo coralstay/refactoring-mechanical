@@ -23,11 +23,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from refactor_selector.pg_engine import analyze_pg_alembic_file, analyze_pg_sql_file
-from refactor_selector.runtime import CliRuntimeError
-from refactor_selector.scanner import scan_repository
-from refactor_selector.selector import select_strategies
-from refactor_selector.session import (
+from mechanical_refactor.pg_engine import analyze_pg_alembic_file, analyze_pg_sql_file
+from mechanical_refactor.runtime import CliRuntimeError
+from mechanical_refactor.scanner import scan_repository
+from mechanical_refactor.selector import select_strategies
+from mechanical_refactor.session import (
     enforce_pg_release_order,
     record_pg_plan_step,
     record_preflight_step,
@@ -38,7 +38,7 @@ from refactor_selector.session import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ENTRYPOINT = REPO_ROOT / "refactor-selector.py"
+ENTRYPOINT = REPO_ROOT / "mechanical-refactor.py"
 
 
 class TestSessionWorkflow(unittest.TestCase):
@@ -118,7 +118,7 @@ class TestSessionWorkflow(unittest.TestCase):
                 "--json",
             )
             self.assertEqual(step0.returncode, 0, step0.stdout + step0.stderr)
-            self.assertTrue((root / ".refactor-selector" / ".gitignore").is_file())
+            self.assertTrue((root / ".mechanical-refactor" / ".gitignore").is_file())
 
             # Step 1: scan seals before.json
             step1 = self._run("scan", str(root), "--json")
@@ -175,7 +175,7 @@ class TestSessionWorkflow(unittest.TestCase):
             self.assertTrue(all(a["status"] == "INTACT" for a in status_obj["artifact_integrity"]))
 
             # Tampering with sealed before.json triggers immediate SHA-256 tamper block
-            before_file = root / ".refactor-selector" / "before.json"
+            before_file = root / ".mechanical-refactor" / "before.json"
             before_file.write_text(before_file.read_text(encoding="utf-8") + " ", encoding="utf-8")
             tampered = self._run("verify", str(root), "--json")
             self.assertEqual(tampered.returncode, 1)
@@ -184,10 +184,10 @@ class TestSessionWorkflow(unittest.TestCase):
             # Reset --dry-run preserves files; real reset removes directory
             dry = self._run("session", "reset", str(root), "--dry-run", "--json")
             self.assertEqual(dry.returncode, 0)
-            self.assertTrue((root / ".refactor-selector").is_dir())
+            self.assertTrue((root / ".mechanical-refactor").is_dir())
             reset = self._run("session", "reset", str(root), "--json")
             self.assertEqual(reset.returncode, 0)
-            self.assertFalse((root / ".refactor-selector").exists())
+            self.assertFalse((root / ".mechanical-refactor").exists())
 
     def test_pg_three_release_ordering_enforced(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

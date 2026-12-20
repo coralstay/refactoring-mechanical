@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "repository": "coralstay/refactor-selector",
+  "repository": "coralstay/mechanical-refactor",
   "project_type": "cli_engine",
   "mode": "tool",
   "documents": {

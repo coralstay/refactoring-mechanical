@@ -1,5 +1,5 @@
 # ---
-# title: refactor-selector-pg-engine
+# title: mechanical-refactor-pg-engine
 # description: PostgreSQL 단일 고정 정적 락·재작성 규칙(PG-01~PG-10), 3-릴리스 Expand-Migrate-Contract 청사진 생성 및 relfilenode·이중 호환 실측 게이트
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
@@ -23,8 +23,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from refactor_selector.models import FileSignal, RepoScanResult
-from refactor_selector.runtime import EXIT_USAGE, CliRuntimeError
+from mechanical_refactor.models import FileSignal, RepoScanResult
+from mechanical_refactor.runtime import EXIT_USAGE, CliRuntimeError
 
 PG_RULE_DESCRIPTIONS: dict[str, str] = {
     "PG-01": "DDL 스크립트 선두 lock_timeout / statement_timeout 미선언",

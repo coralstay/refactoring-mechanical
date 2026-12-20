@@ -1,5 +1,5 @@
 # ---
-# title: refactor-selector-verifier
+# title: mechanical-refactor-verifier
 # description: 기계적 리팩토링 전후 스캔 원장 차분 비교 및 테스트·정적 명령 행위 보존 검증 게이트
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
@@ -23,9 +23,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from refactor_selector.models import RepoScanResult
-from refactor_selector.runtime import EXIT_USAGE, CliRuntimeError
-from refactor_selector.selector import scan_result_from_dict
+from mechanical_refactor.models import RepoScanResult
+from mechanical_refactor.runtime import EXIT_USAGE, CliRuntimeError
+from mechanical_refactor.selector import scan_result_from_dict
 
 DEFAULT_TEST_TIMEOUT = 120
 
@@ -37,7 +37,7 @@ def load_scan_snapshot(path: str | Path) -> RepoScanResult:
         raise CliRuntimeError(
             "SCAN_FILE_NOT_FOUND",
             f"스캔 스냅샷 파일을 찾을 수 없습니다: {file_path}",
-            "refactor-selector scan <repo> --json > before.json 명령으로 스냅샷을 먼저 생성하십시오.",
+            "mechanical-refactor scan <repo> --json > before.json 명령으로 스냅샷을 먼저 생성하십시오.",
             target=str(file_path),
             exit_code=EXIT_USAGE,
         )
@@ -47,7 +47,7 @@ def load_scan_snapshot(path: str | Path) -> RepoScanResult:
         raise CliRuntimeError(
             "SCAN_FILE_INVALID",
             f"스캔 스냅샷 JSON을 읽을 수 없습니다: {exc}",
-            "유효한 refactor-selector scan --json 출력을 전달하십시오.",
+            "유효한 mechanical-refactor scan --json 출력을 전달하십시오.",
             target=str(file_path),
             exit_code=EXIT_USAGE,
         ) from exc
@@ -60,7 +60,7 @@ def load_scan_snapshot(path: str | Path) -> RepoScanResult:
         raise CliRuntimeError(
             "SCAN_SNAPSHOT_UNRECOGNIZED",
             "지원하지 않는 스캔 스냅샷 구조입니다.",
-            "refactor-selector scan <repo> --json 출력 파일을 전달하십시오.",
+            "mechanical-refactor scan <repo> --json 출력 파일을 전달하십시오.",
             target=str(file_path),
             exit_code=EXIT_USAGE,
         )

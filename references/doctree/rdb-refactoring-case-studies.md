@@ -45,7 +45,7 @@ updated_date: '2026-12-20'
 | **GoCardless · Stripe** | PostgreSQL | 장기 쿼리 뒤 `ALTER TABLE` 락 대기열이 모든 후속 읽기·쓰기를 차단하고, 제약 검증이 전체 테이블 스캔 락 유발 | `SET lock_timeout = '2s'` 강제(락 미획득 시 빠른 실패 후 재시도) + `CREATE INDEX CONCURRENTLY` + `ADD CONSTRAINT ... NOT VALID` 후 `VALIDATE CONSTRAINT` + `Expand-Backfill-DualWrite-Contract` | [PostgreSQL Explicit Locking](https://www.postgresql.org/docs/current/explicit-locking.html) · [GoCardless Zero-Downtime Postgres Migrations](https://gocardless.com/blog/zero-downtime-postgres-migrations-the-hard-parts/) |
 | **`pgroll` · `pg_repack`** | PostgreSQL | 컬럼 타입 변경·테이블 분할 시 애플리케이션 코드 이중 쓰기 부담 및 물리 테이블 재작성 락 문제 | `pgroll`이 버전별 스키마 뷰와 백필 트리거로 구·신 애플리케이션에 서로 다른 스키마 버전을 동시 서빙(가역 롤백 지원); 물리 재구성은 `pg_repack`으로 무잠금 수행 | [xataio/pgroll](https://github.com/xataio/pgroll) · [reorg/pg_repack](https://github.com/reorg/pg_repack) |
 
-## 4. `refactor-selector` 적용 매핑
+## 4. `mechanical-refactor` 적용 매핑
 
 - `0단계 preflight`: 마이그레이션 버전 관리 도구(`flyway`, `alembic`, `pgroll`) 및 컨테이너 검증 샌드박스 유무 확인.
 - `SAFE-03`: 마이그레이션 버전 관리 체계 부재 시 구조 변경 차단 및 버전 관리 선행 권고.

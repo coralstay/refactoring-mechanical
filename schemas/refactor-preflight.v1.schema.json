@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://coralstay.dev/schemas/refactor-preflight.v1.schema.json",
-  "title": "Refactor Selector Zero-Step Preflight Readiness Record (v1)",
+  "title": "Mechanical Refactor Zero-Step Preflight Readiness Record (v1)",
   "description": "Zero-step 5-axis test strength, static gate, and empirical measurement readiness record.",
   "type": "object",
   "required": [

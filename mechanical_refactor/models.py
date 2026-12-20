@@ -1,5 +1,5 @@
 # ---
-# title: refactor-selector-models
+# title: mechanical-refactor-models
 # description: 저장소 스캔, 전략 카탈로그, 선택 판정, 대규모 언어 모델 조언, 행위 보존 검증용 불변 도메인 모델
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only

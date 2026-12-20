@@ -1,5 +1,5 @@
 # ---
-# title: refactor-selector-runtime
+# title: mechanical-refactor-runtime
 # description: CLI-01~CLI-09 및 AE-01~AE-09 준수 무의존성 런타임(표준 6절 도움말 · NO_COLOR · ECMA-48 살균 · JSON/NDJSON 봉투 · 유계 stdin · SIGPIPE 141)
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
@@ -25,7 +25,7 @@ import sys
 from collections.abc import Iterable, Mapping
 from typing import Any, NoReturn
 
-from refactor_selector import TOOL_NAME
+from mechanical_refactor import TOOL_NAME
 
 MAX_STDIN_BYTES = 2 * 1024 * 1024  # 2 MiB bounded stdin contract (CLI-09 / 03-spec §6)
 EXIT_OK = 0

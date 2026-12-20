@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://coralstay.dev/schemas/refactor-advisor.v1.schema.json",
-  "title": "Refactor Selector LLM Advisor Response (v1)",
+  "title": "Mechanical Refactor LLM Advisor Response (v1)",
   "description": "Strict JSON contract returned by an external Large Language Model advisor or coding agent over stdin/stdout pipe.",
   "type": "object",
   "required": ["schema_version", "selected_strategies", "rejected_strategies"],

@@ -1,5 +1,5 @@
 # ---
-# title: refactor-selector-analyzers
+# title: mechanical-refactor-analyzers
 # description: 13개 언어군(Python·FastAPI·Alembic·C·C++·Java·Kotlin·Spring·JS·TS·React·Next·HTML/CSS·C#/Blazor·Swift·SQL·Shell·IaC) 정적 신호 및 프레임워크 분석기
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
@@ -20,8 +20,8 @@ import ast
 import re
 from pathlib import Path
 
-from refactor_selector.models import FileSignal
-from refactor_selector.pg_engine import analyze_pg_alembic_file, analyze_pg_sql_file
+from mechanical_refactor.models import FileSignal
+from mechanical_refactor.pg_engine import analyze_pg_alembic_file, analyze_pg_sql_file
 
 _LONG_FILE_LINES = 400
 _LONG_SHELL_LINES = 250

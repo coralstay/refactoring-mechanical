@@ -1,5 +1,5 @@
 # ---
-# title: refactor-selector-catalog
+# title: mechanical-refactor-catalog
 # description: 독트리(freeride) + 실전 배포 서비스 전수 13개 언어군·8개 프레임워크·DB 테이블 리팩토링 26종 전략 단일 정본 카탈로그
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
@@ -16,7 +16,7 @@
 
 from __future__ import annotations
 
-from refactor_selector.models import StrategySpec
+from mechanical_refactor.models import StrategySpec
 
 SUPPORTED_LANGUAGES: tuple[str, ...] = (
     "python",

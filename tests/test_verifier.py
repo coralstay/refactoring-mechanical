@@ -22,14 +22,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from refactor_selector.models import (
+from mechanical_refactor.models import (
     DatabaseSignals,
     FileSignal,
     LanguageProfile,
     RepoScanResult,
     TestSafety,
 )
-from refactor_selector.verifier import load_scan_snapshot, verify_refactoring
+from mechanical_refactor.verifier import load_scan_snapshot, verify_refactoring
 
 
 def _make_scan(
@@ -107,7 +107,7 @@ class TestVerifier(unittest.TestCase):
             path = Path(tmp) / "before.json"
             envelope = {
                 "schema_version": 1,
-                "tool": "refactor-selector",
+                "tool": "mechanical-refactor",
                 "command": "scan",
                 "verdict": "PASS",
                 "summary": {"repositories": 1},
