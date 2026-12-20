@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coralstay.github.io/refactor-selector/schemas/refactor-session.v1.schema.json",
+  "title": "Refactor Selector Ordered Session Ledger v1",
+  "description": "Strict step-order state machine and SHA-256 sealed artifact ledger (.refactor-selector/session.json).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "session_id",
+    "repo_path",
+    "repo_name",
+    "start_head_commit",
+    "created_at",
+    "updated_at",
+    "current_step",
+    "steps",
+    "pg_releases"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "session_id": { "type": "string", "minLength": 8 },
+    "repo_path": { "type": "string", "minLength": 1 },
+    "repo_name": { "type": "string", "minLength": 1 },
+    "start_head_commit": { "type": "string" },
+    "created_at": { "type": "string" },
+    "updated_at": { "type": "string" },
+    "current_step": {
+      "type": "string",
+      "enum": ["preflight", "scan", "select", "advise", "pg_plan", "verify"]
+    },
+    "steps": {
+      "type": "object",
+      "additionalProperties": { "type": "object" }
+    },
+    "pg_releases": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "enum": ["PENDING", "PASS", "WARN", "FAIL"]
+      }
+    }
+  }
+}

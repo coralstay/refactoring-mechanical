@@ -1,6 +1,6 @@
 ---
 title: refactor-selector-guide
-description: 다언어·프레임워크·데이터베이스 기계적 리팩토링 전략 선택기(refactor-selector) 상세 아키텍처(Why·How·Verify·Limit), 13개 언어군·8개 프레임워크·26종 전략 카탈로그 및 LLM 파이프 협업 가이드
+description: 다언어·프레임워크·PostgreSQL 기계적 리팩토링 전략 선택기(refactor-selector) 상세 아키텍처(Why·How·Verify·Limit), 순서 강제 세션 엔진, 13개 언어군·8개 프레임워크·27종 전략 카탈로그 및 LLM 파이프 협업 가이드
 authors: [coralstay, ai-antigravity]
 license: AGPL-3.0-only
 status: draft
@@ -20,7 +20,7 @@ updated_date: '2026-12-20'
 | 항목 | 내용 |
 | :--- | :--- |
 | **1. 왜 필요한가 (`Why`)** | 다중 저장소 환경에서는 언어(Python·C·C++·Java·Kotlin·JS·TS·HTML/CSS·C#/Blazor·Swift·SQL·Shell·IaC), 프레임워크(React·Next.js·FastAPI·Blazor·Spring Boot·SwiftPM·Alembic), 테스트 안전망, Git 변경 빈도, 데이터베이스 락 위험도가 모두 다르다. 대규모 언어 모델에 저장소 전체를 곧바로 맡기면 실행마다 판단이 흔들리고 테스트 없는 구간이나 운영 테이블에 파괴적 변경을 제안할 위험이 크다. |
-| **2. 어떻게 동작하는가 (`How`)** | 0) `preflight`: 리팩토링 착수 전 5개 축(테스트 계층·커버리지·변이·정적/아키텍처 게이트·성능 실측/관측 도구)을 계측해 `L0_UNMEASURED`~`L3_INSTRUMENTED` 등급과 누락 도구 목록을 산출하고 선택적으로 `--run-baseline` 기준선 테스트를 실행한다.<br>1) `scan`: 저장소를 읽기 전용으로 순회해 외부 참조(`oss-src`/`ref`)·`*.bak`를 격리하고 13개 언어군·8개 프레임워크, 테스트 안전망, `readiness` 등급, Git 핫스팟, Python AST·다언어 정적 신호 및 SQL/Alembic DDL 락 위험 신호를 JSON 사실 원장으로 계측한다.<br>2) `select`: 27종 전략 카탈로그(`SAFE`/`HYG`/`STR`/`DB`)를 순수 함수로 평가해 `L0`/`L1` 측정 기반 미비 저장소의 고위험 전략을 `SAFE-04` 선행 조건으로 차단하고 대규모 언어 모델 소비용 `advisor_packet`을 생성한다.<br>3) `advise`: 외부 코딩 에이전트 또는 `--advisor-cmd` 파이프에서 받은 `refactor-advisor.v1` JSON 응답을 스키마·정책 가드레일로 검증해 차단·미등록 전략 강행을 거부하고 승인된 실행 계획을 병합한다.<br>4) `verify`: 리팩토링 전후 스캔 스냅샷과 선택적 `--test-cmd` 종료 코드를 비교해 행위 보존과 비회귀를 판정한다. |
+| **2. 어떻게 동작하는가 (`How`)** | 기본 실행 모드는 저장소별 세션 원장(`.refactor-selector/session.json`, 자체 `.gitignore` 포함)으로 아래 5단계 순서를 `SHA-256` 해시 봉인으로 강제하며, 순서를 건너뛰거나 산출물을 변조하면 `STEP_ORDER_VIOLATION` / `SESSION_ARTIFACT_TAMPERED`(종료 코드 `1`)로 차단한다(단순 조회는 `--stateless` 명시).<br>0) `preflight --run-baseline`: 5개 축을 감지 언어별로 교차 필터링해 `L0`~`L3` 등급을 산출하고 모노레포 전 스택 기준선 테스트를 실행·기록한다.<br>1) `scan`: 0단계 기준선 통과를 확인한 뒤 외부 참조(`references`/`oss-src`/`ref`)·`*.bak`·`.refactor-selector`를 배제하고 13개 언어군·8개 프레임워크·PostgreSQL `PG-01`~`PG-10` 신호를 `before.json`으로 `SHA-256` 봉인한다.<br>2) `select`: 봉인된 `before.json`으로 27종 전략(`SAFE`/`HYG`/`STR`/`DB`)을 평가해 `selection.json`을 봉인하고 `advisor_packet`을 생성한다.<br>3) `advise` / `pg-plan`: 외부 조언 JSON 가드레일 검증(`plan.json`) 및 PostgreSQL 3-릴리스(`expand -> migrate -> contract`) 청사진·릴리스 잠금을 생성한다.<br>4) `verify`: 봉인된 `before.json`과 현재 재스캔 결과를 대조하고 0단계 기준선 명령을 자동 재실행하며, PostgreSQL `--pg-release` 순서(`expand -> migrate -> contract`)와 `relfilenode` 불변을 실측 판정한다. |
 | **3. 무엇으로 확인하는가 (`Verify`)** | • Python 3.9(`/usr/bin/python3`) 및 기본 `python3` 단위·계약 테스트 스위트 전수 통과<br>• 동일 저장소 반복 실행 시 `scan`/`select` JSON 출력 바이트 단위 결정론 일치<br>• `cli-audit ./refactor-selector.py --help-contract --broken-pipe --strict` (`CLI-01`~`CLI-09`) 통과<br>• `ruff check .`, `source-header lint --strict .`, `docsync check . --strict` 종료 코드 `0` |
 | **4. 어디까지이고 대가·한계는 무엇인가 (`Limit`)** | • 비기계적 도메인 재설계 및 실제 코드 수정 엔진은 의도적으로 제외한다.<br>• Python 외 언어는 무의존성 표준 라이브러리 휴리스틱으로 1차 계측하므로 정밀 타입·심볼 진단은 언어별 전용 정적 도구(`clang-tidy`, `tsc`, `squawk` 등)를 연계한다.<br>• 외부 대규모 언어 모델 출력은 확률적이므로 스키마 검증과 `verify` 게이트 통과분만 신뢰한다. |
 

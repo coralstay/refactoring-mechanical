@@ -102,7 +102,7 @@ class TestPgEngine(unittest.TestCase):
                 "ALTER TABLE ledger RENAME COLUMN amt TO amount_cents;\n", encoding="utf-8"
             )
             proc = subprocess.run(
-                [sys.executable, str(ENTRYPOINT), "pg-plan", str(root), "--json"],
+                [sys.executable, str(ENTRYPOINT), "pg-plan", str(root), "--stateless", "--json"],
                 capture_output=True,
                 text=True,
                 timeout=15,
@@ -214,7 +214,7 @@ class TestPgEngine(unittest.TestCase):
                 encoding="utf-8",
             )
             proc = subprocess.run(
-                [sys.executable, str(ENTRYPOINT), "pg-plan", str(root), "--json"],
+                [sys.executable, str(ENTRYPOINT), "pg-plan", str(root), "--stateless", "--json"],
                 capture_output=True, text=True, check=False,
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)

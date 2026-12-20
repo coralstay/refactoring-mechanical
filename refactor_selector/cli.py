@@ -23,21 +23,12 @@ from pathlib import Path
 from typing import Any
 
 from refactor_selector import TOOL_NAME, __version__
-from refactor_selector.advisor import (
-    DEFAULT_ADVISOR_TIMEOUT,
-    parse_advisor_json,
-    run_advisor_command,
-    validate_and_merge_advice,
-)
-from refactor_selector.catalog import (
-    LANGUAGE_METADATA,
-    SUPPORTED_FRAMEWORKS,
-    SUPPORTED_LANGUAGES,
-    list_strategies,
-)
+from refactor_selector import advisor as advisor_mod
+from refactor_selector import catalog as catalog_mod
+from refactor_selector import session as session_store
 from refactor_selector.models import RepoScanResult, StrategyDecision
-from refactor_selector.pg_engine import build_pg_plan, run_pg_catalog_verification
-from refactor_selector.preflight import DEFAULT_BASELINE_TIMEOUT, run_baseline_command
+from refactor_selector.pg_engine import build_pg_plan
+from refactor_selector.preflight import DEFAULT_BASELINE_TIMEOUT, run_baseline_commands
 from refactor_selector.runtime import (
     EXIT_FAIL,
     EXIT_OK,
@@ -60,11 +51,8 @@ from refactor_selector.selector import (
     scan_result_from_dict,
     select_strategies,
 )
-from refactor_selector.verifier import (
-    DEFAULT_TEST_TIMEOUT,
-    load_scan_snapshot,
-    verify_refactoring,
-)
+from refactor_selector.verifier import DEFAULT_TEST_TIMEOUT
+from refactor_selector.workflow_cli import execute_verify_command, handle_session_command
 
 ROOT_HELP_TEXT = f"""{TOOL_NAME} — 다언어·데이터베이스 기계적 리팩토링 전략 선택기
 
@@ -72,21 +60,22 @@ Usage:
   {TOOL_NAME} <command> [options] [arguments...]
 
 Examples:
-  {TOOL_NAME} preflight /path/to/repo --json
-  {TOOL_NAME} catalog --json
+  {TOOL_NAME} preflight /path/to/repo --run-baseline --json
   {TOOL_NAME} scan /path/to/repo --json | {TOOL_NAME} select --from-stdin --json
   {TOOL_NAME} pg-plan /path/to/repo --json
   {TOOL_NAME} advise /path/to/repo --advisor-input advice.json --json
-  {TOOL_NAME} verify --before before.json --after after.json --json
+  {TOOL_NAME} verify /path/to/repo --strict --json
+  {TOOL_NAME} session status /path/to/repo --json
 
 Commands:
   preflight     0단계 테스트 계층·커버리지·변이·정적·실측 도구 준비도(L0~L3) 및 기준선 검증
   catalog       지원 언어 13종 · 프레임워크 8종 및 기계적 리팩토링 전략 카탈로그 27종 조회
-  scan          대상 저장소의 언어·프레임워크·테스트 안전망·Git 핫스팟·정적 및 PostgreSQL DDL 신호 계측
-  select        스캔 결과를 기반으로 기계적 리팩토링 전략 순위 및 안전망 차단 판정
-  pg-plan       PostgreSQL 전용 PG-01~PG-10 위반 탐지 및 3-릴리스 Expand-Migrate-Contract 청사진 생성
-  advise        외부 대규모 언어 모델(LLM) 파이프 조언(JSON)을 가드레일 검증 후 실행 계획 병합
-  verify        전후 스캔 차분·테스트 명령 및 선택적 로컬 PostgreSQL relfilenode/이중 호환 실측 검증
+  scan          1단계 대상 저장소 계측 및 before.json SHA-256 봉인 (0단계 통과 선행 필수)
+  select        2단계 기계적 리팩토링 전략 순위·차단 판정 및 selection.json 봉인
+  pg-plan       3b단계 PostgreSQL PG-01~PG-10 위반 탐지 및 3-릴리스 청사진 생성
+  advise        3단계 외부 대규모 언어 모델(LLM) 파이프 조언(JSON) 가드레일 검증 및 계획 병합
+  verify        4단계 전후 스캔 차분·전 스택 기준선 테스트·PostgreSQL 릴리스 순서·relfilenode 실측
+  session       순서 강제 세션 상태·SHA-256 무결성 조회(status) 및 초기화(reset)
 
 Options:
   -h, --help                 이 도움말을 출력하고 종료
@@ -94,6 +83,8 @@ Options:
   --format text|json|ndjson  출력 형식 지정 (기본값: text)
   --json                     RFC 8259 JSON 파이프 봉투 출력 (--format json 단축)
   --from-stdin               표준 입력(scan JSON 봉투 또는 경로 줄)에서 대상 수신
+  --stateless                세션 순서 잠금을 우회하는 읽기 전용 진단 모드 (파일 기록 0건)
+  --session-dir DIR          세션 상태 원장 디렉터리 직접 지정 (기본값: <repo>/.refactor-selector)
   --dry-run                  읽기 전용 미리보기 모드 유지 (부작용 0건)
   --strict                   경고(WARN) 또는 차단 조건을 실패(종료 코드 1)로 승격
 
@@ -121,6 +112,8 @@ def _add_common_output_options(parser: SanitizingArgumentParser) -> None:
         help="출력 형식 지정 (text|json|ndjson)",
     )
     parser.add_argument("--json", dest="json_flag", action="store_true", help="JSON 봉투 출력")
+    parser.add_argument("--stateless", action="store_true", help="세션 순서 잠금을 우회하는 읽기 전용 모드")
+    parser.add_argument("--session-dir", default=None, help="세션 상태 원장 디렉터리 경로")
     parser.add_argument("--dry-run", action="store_true", help="읽기 전용 미리보기 모드 유지")
     parser.add_argument("--strict", action="store_true", help="경고를 실패(종료 코드 1)로 승격")
 
@@ -129,12 +122,12 @@ def _register_catalog_and_scan_parsers(subparsers: Any) -> None:
     preflight_parser = subparsers.add_parser("preflight", add_help=True, prog=f"{TOOL_NAME} preflight")
     preflight_parser.add_argument("target", nargs="?", default=".")
     preflight_parser.add_argument("--run-baseline", action="store_true")
-    preflight_parser.add_argument("--baseline-cmd", default=None)
+    preflight_parser.add_argument("--baseline-cmd", action="append", default=[])
     preflight_parser.add_argument("--timeout", type=int, default=DEFAULT_BASELINE_TIMEOUT)
     _add_common_output_options(preflight_parser)
 
     catalog_parser = subparsers.add_parser("catalog", add_help=True, prog=f"{TOOL_NAME} catalog")
-    catalog_parser.add_argument("--language", choices=SUPPORTED_LANGUAGES, default=None)
+    catalog_parser.add_argument("--language", choices=catalog_mod.SUPPORTED_LANGUAGES, default=None)
     catalog_parser.add_argument(
         "--tier", choices=("safety-net", "hygiene", "structural", "database"), default=None
     )
@@ -145,12 +138,17 @@ def _register_catalog_and_scan_parsers(subparsers: Any) -> None:
     scan_parser.add_argument("--from-stdin", action="store_true")
     _add_common_output_options(scan_parser)
 
+    session_parser = subparsers.add_parser("session", add_help=True, prog=f"{TOOL_NAME} session")
+    session_parser.add_argument("session_action", choices=("status", "reset"))
+    session_parser.add_argument("target", nargs="?", default=".")
+    _add_common_output_options(session_parser)
+
 
 def _register_select_advise_verify_parsers(subparsers: Any) -> None:
     select_parser = subparsers.add_parser("select", add_help=True, prog=f"{TOOL_NAME} select")
     select_parser.add_argument("target", nargs="?", default=None)
     select_parser.add_argument("--from-stdin", action="store_true")
-    select_parser.add_argument("--language", choices=SUPPORTED_LANGUAGES, default=None)
+    select_parser.add_argument("--language", choices=catalog_mod.SUPPORTED_LANGUAGES, default=None)
     select_parser.add_argument("--include-all", action="store_true")
     select_parser.add_argument("--emit-advisor-packet", action="store_true")
     _add_common_output_options(select_parser)
@@ -159,8 +157,8 @@ def _register_select_advise_verify_parsers(subparsers: Any) -> None:
     advise_parser.add_argument("target", nargs="?", default=".")
     advise_parser.add_argument("--advisor-input", default=None)
     advise_parser.add_argument("--advisor-cmd", default=None)
-    advise_parser.add_argument("--timeout", type=int, default=DEFAULT_ADVISOR_TIMEOUT)
-    advise_parser.add_argument("--language", choices=SUPPORTED_LANGUAGES, default=None)
+    advise_parser.add_argument("--timeout", type=int, default=advisor_mod.DEFAULT_ADVISOR_TIMEOUT)
+    advise_parser.add_argument("--language", choices=catalog_mod.SUPPORTED_LANGUAGES, default=None)
     _add_common_output_options(advise_parser)
 
     pg_plan_parser = subparsers.add_parser("pg-plan", add_help=True, prog=f"{TOOL_NAME} pg-plan")
@@ -168,15 +166,17 @@ def _register_select_advise_verify_parsers(subparsers: Any) -> None:
     _add_common_output_options(pg_plan_parser)
 
     verify_parser = subparsers.add_parser("verify", add_help=True, prog=f"{TOOL_NAME} verify")
+    verify_parser.add_argument("target", nargs="?", default=None)
     verify_parser.add_argument("--before", default=None)
     verify_parser.add_argument("--after", default=None)
-    verify_parser.add_argument("--test-cmd", default=None)
+    verify_parser.add_argument("--test-cmd", action="append", default=[])
     verify_parser.add_argument("--cwd", default=None)
     verify_parser.add_argument("--pg-dsn", default=None)
     verify_parser.add_argument("--pg-sql", default=None)
     verify_parser.add_argument("--pg-compat-old", default=None)
     verify_parser.add_argument("--pg-compat-new", default=None)
     verify_parser.add_argument("--pg-allow-nonlocal", action="store_true")
+    verify_parser.add_argument("--pg-release", choices=("expand", "migrate", "contract"), default=None)
     verify_parser.add_argument("--timeout", type=int, default=DEFAULT_TEST_TIMEOUT)
     _add_common_output_options(verify_parser)
 
@@ -264,7 +264,7 @@ def _parse_paths_from_stdin(raw: str) -> list[str]:
 def _render_preflight_text(
     scan: RepoScanResult,
     verdict: str,
-    baseline_result: dict[str, Any] | None,
+    baseline_runs: list[dict[str, Any]],
 ) -> None:
     readiness = scan.readiness
     safe_write_line(
@@ -279,16 +279,13 @@ def _render_preflight_text(
     for missing_item in readiness.missing_foundations:
         safe_write_line(f"  - [MISSING] {missing_item}")
     if readiness.suggested_baseline_commands:
-        safe_write_line(f"  baseline_cmd: {readiness.suggested_baseline_commands[0]}")
-    if baseline_result is not None:
-        safe_write_line(
-            f"  baseline_run: [{baseline_result['status']}] {baseline_result['command']} "
-            f"({baseline_result['detail']})"
-        )
+        safe_write_line(f"  baseline_cmd: {' ; '.join(readiness.suggested_baseline_commands)}")
+    for run in baseline_runs:
+        safe_write_line(f"  baseline_run: [{run['status']}] {run['command']} ({run['detail']})")
 
 
-def _preflight_verdict(grade: str, baseline_result: dict[str, Any] | None) -> str:
-    if baseline_result is not None and baseline_result["status"] != "PASS":
+def _preflight_verdict(grade: str, baseline_runs: list[dict[str, Any]]) -> str:
+    if any(run["status"] != "PASS" for run in baseline_runs):
         return "FAIL"
     if grade == "L0_UNMEASURED":
         return "FAIL"
@@ -297,59 +294,94 @@ def _preflight_verdict(grade: str, baseline_result: dict[str, Any] | None) -> st
     return "PASS"
 
 
+def _resolve_baseline_commands(args: Any, suggested: tuple[str, ...], repo_dir: Path) -> list[str]:
+    if not (args.run_baseline or args.baseline_cmd):
+        return []
+    commands = list(args.baseline_cmd) if args.baseline_cmd else list(suggested)
+    if not commands:
+        raise CliRuntimeError(
+            "BASELINE_CMD_NOT_INFERRED",
+            "저장소에서 기준선 테스트 명령을 추론할 수 없습니다.",
+            "--baseline-cmd '<테스트 명령>' 옵션을 명시적으로 지정하십시오.",
+            target=str(repo_dir),
+            exit_code=EXIT_USAGE,
+        )
+    return commands
+
+
+def _record_preflight_if_stateful(
+    args: Any,
+    repo_dir: Path,
+    scan: RepoScanResult,
+    verdict: str,
+    commands: list[str],
+    baseline_runs: list[dict[str, Any]],
+) -> None:
+    if args.stateless or args.dry_run:
+        return
+    session_dir = session_store.resolve_session_dir(repo_dir, args.session_dir)
+    readiness = scan.readiness
+    has_db = bool(scan.database_signals.sql_file_count or scan.database_signals.migration_file_count)
+    session_store.record_preflight_step(
+        repo_dir,
+        session_dir,
+        {
+            "head_commit": scan.head_commit,
+            "readiness_grade": readiness.readiness_grade,
+            "readiness_score": readiness.score,
+            "verdict": verdict,
+            "baseline_commands": commands or list(readiness.suggested_baseline_commands),
+            "baseline_runs": baseline_runs,
+            "has_db": has_db,
+        },
+    )
+
+
 def _handle_preflight(args: Any) -> int:
     output_format = _resolve_format(args)
     repo_dir = _ensure_repo_dir(args.target)
     scan = scan_repository(repo_dir)
     readiness = scan.readiness
 
-    baseline_result: dict[str, Any] | None = None
-    if args.run_baseline or args.baseline_cmd:
-        selected_command = args.baseline_cmd or (
-            readiness.suggested_baseline_commands[0] if readiness.suggested_baseline_commands else ""
-        )
-        if not selected_command:
-            raise CliRuntimeError(
-                "BASELINE_CMD_NOT_INFERRED",
-                "저장소에서 기준선 테스트 명령을 추론할 수 없습니다.",
-                "--baseline-cmd '<테스트 명령>' 옵션을 명시적으로 지정하십시오.",
-                target=str(repo_dir),
-                exit_code=EXIT_USAGE,
-            )
-        baseline_result = run_baseline_command(selected_command, repo_dir, timeout=args.timeout)
+    commands = _resolve_baseline_commands(args, readiness.suggested_baseline_commands, repo_dir)
+    baseline_runs = run_baseline_commands(commands, repo_dir, timeout=args.timeout) if commands else []
+    verdict = _preflight_verdict(readiness.readiness_grade, baseline_runs)
+    _record_preflight_if_stateful(args, repo_dir, scan, verdict, commands, baseline_runs)
 
-    verdict = _preflight_verdict(readiness.readiness_grade, baseline_result)
+    baseline_passed = bool(baseline_runs) and all(run["status"] == "PASS" for run in baseline_runs)
     record = {
         "repo_path": scan.repo_path,
         "repo_name": scan.repo_name,
         "head_commit": scan.head_commit,
         "test_safety": scan.test_safety.to_dict(),
         "readiness": readiness.to_dict(),
-        "baseline_run": baseline_result,
+        "baseline_run": baseline_runs[0] if baseline_runs else None,
+        "baseline_runs": baseline_runs,
     }
     summary = {
         "repo_name": scan.repo_name,
         "readiness_grade": readiness.readiness_grade,
         "score": readiness.score,
         "missing_count": len(readiness.missing_foundations),
-        "baseline_executed": baseline_result is not None,
+        "baseline_executed": bool(baseline_runs),
+        "baseline_passed": baseline_passed,
     }
     if output_format == "json":
         write_json_envelope("preflight", verdict, summary, [record])
     elif output_format == "ndjson":
         stream_ndjson_records("preflight", verdict, [record])
     else:
-        _render_preflight_text(scan, verdict, baseline_result)
+        _render_preflight_text(scan, verdict, baseline_runs)
     return EXIT_FAIL if (verdict == "FAIL" or (args.strict and verdict != "PASS")) else EXIT_OK
 
 
 def _handle_catalog(args: Any) -> int:
     output_format = _resolve_format(args)
-    specs = list_strategies(language=args.language, tier=args.tier)
+    specs = catalog_mod.list_strategies(language=args.language, tier=args.tier)
     items = [spec.to_dict() for spec in specs]
     summary = {
-        "supported_languages": len(SUPPORTED_LANGUAGES),
-        "supported_frameworks": len(SUPPORTED_FRAMEWORKS),
+        "supported_languages": len(catalog_mod.SUPPORTED_LANGUAGES),
+        "supported_frameworks": len(catalog_mod.SUPPORTED_FRAMEWORKS),
         "strategies": len(items),
         "language_filter": args.language,
         "tier_filter": args.tier,
@@ -360,14 +392,19 @@ def _handle_catalog(args: Any) -> int:
             "PASS",
             summary,
             items,
-            extra={"languages": LANGUAGE_METADATA, "frameworks": list(SUPPORTED_FRAMEWORKS)},
+            extra={
+                "languages": catalog_mod.LANGUAGE_METADATA,
+                "frameworks": list(catalog_mod.SUPPORTED_FRAMEWORKS),
+            },
         )
         return EXIT_OK
     if output_format == "ndjson":
         stream_ndjson_records("catalog", "PASS", items)
         return EXIT_OK
 
-    safe_write_line(f"[{TOOL_NAME} catalog] languages={len(SUPPORTED_LANGUAGES)} strategies={len(items)}")
+    safe_write_line(
+        f"[{TOOL_NAME} catalog] languages={len(catalog_mod.SUPPORTED_LANGUAGES)} strategies={len(items)}"
+    )
     for spec in specs:
         langs = ",".join(spec.languages) if len(spec.languages) <= 3 else f"{len(spec.languages)}종"
         req = "tests:req" if spec.requires_tests else "tests:opt"
@@ -418,7 +455,16 @@ def _summarize_scans(scans: list[RepoScanResult]) -> tuple[str, dict[str, Any]]:
 def _handle_scan(args: Any) -> int:
     output_format = _resolve_format(args)
     targets = _parse_paths_from_stdin(read_bounded_stdin()) if args.from_stdin else [args.target]
-    scans = [scan_repository(_ensure_repo_dir(target)) for target in targets]
+    scans: list[RepoScanResult] = []
+    for target in targets:
+        repo_dir = _ensure_repo_dir(target)
+        session_dir = session_store.resolve_session_dir(repo_dir, args.session_dir)
+        if not (args.stateless or args.dry_run):
+            session_store.require_preflight_ready(repo_dir, session_dir)
+        scan = scan_repository(repo_dir)
+        if not (args.stateless or args.dry_run):
+            session_store.record_scan_step(repo_dir, session_dir, scan.to_dict())
+        scans.append(scan)
     verdict, summary = _summarize_scans(scans)
     items = [scan.to_dict() for scan in scans]
     if output_format == "json":
@@ -514,9 +560,40 @@ def _summarize_decisions(
     return verdict, summary
 
 
+def _load_select_scan(args: Any) -> RepoScanResult:
+    scan = _resolve_scan_for_select(args)
+    if args.stateless or args.dry_run:
+        return scan
+    repo_dir = Path(scan.repo_path).resolve()
+    session_dir = session_store.resolve_session_dir(repo_dir, args.session_dir)
+    _, sealed_scan = session_store.require_scan_sealed(repo_dir, session_dir)
+    return scan_result_from_dict(sealed_scan)
+
+
+def _seal_select_if_stateful(
+    args: Any,
+    scan: RepoScanResult,
+    decisions: tuple[StrategyDecision, ...],
+    summary: dict[str, Any],
+    items: list[dict[str, Any]],
+) -> None:
+    if args.stateless or args.dry_run:
+        return
+    repo_dir = Path(scan.repo_path).resolve()
+    allowed_ids = [item.id for item in decisions if item.eligibility == "RECOMMENDED"]
+    blocked_ids = [item.id for item in decisions if item.eligibility == "BLOCKED_BY_PREREQUISITE"]
+    session_store.record_select_step(
+        repo_dir,
+        session_store.resolve_session_dir(repo_dir, args.session_dir),
+        {"summary": summary, "items": items},
+        allowed_ids,
+        blocked_ids,
+    )
+
+
 def _handle_select(args: Any) -> int:
     output_format = _resolve_format(args)
-    scan = _resolve_scan_for_select(args)
+    scan = _load_select_scan(args)
     decisions = select_strategies(scan, language_filter=args.language)
     visible = (
         list(decisions)
@@ -526,6 +603,7 @@ def _handle_select(args: Any) -> int:
     verdict, summary = _summarize_decisions(scan, decisions)
     packet = build_advisor_packet(scan, decisions) if args.emit_advisor_packet else None
     items = [item.to_dict() for item in visible]
+    _seal_select_if_stateful(args, scan, decisions, summary, items)
     if output_format == "json":
         extra: dict[str, Any] = {"repo_summary": scan.to_dict()}
         if packet is not None:
@@ -540,9 +618,9 @@ def _handle_select(args: Any) -> int:
 
 def _load_external_advice(args: Any, packet: dict[str, Any]) -> dict[str, Any]:
     if args.advisor_cmd:
-        return run_advisor_command(args.advisor_cmd, packet, timeout=args.timeout)
+        return advisor_mod.run_advisor_command(args.advisor_cmd, packet, timeout=args.timeout)
     if args.advisor_input == "-":
-        return parse_advisor_json(read_bounded_stdin(), source="stdin")
+        return advisor_mod.parse_advisor_json(read_bounded_stdin(), source="stdin")
     advisor_path = Path(args.advisor_input)
     if not advisor_path.is_file():
         raise CliRuntimeError(
@@ -552,7 +630,7 @@ def _load_external_advice(args: Any, packet: dict[str, Any]) -> dict[str, Any]:
             target=str(advisor_path),
             exit_code=EXIT_USAGE,
         )
-    return parse_advisor_json(advisor_path.read_text(encoding="utf-8"), source=str(advisor_path))
+    return advisor_mod.parse_advisor_json(advisor_path.read_text(encoding="utf-8"), source=str(advisor_path))
 
 
 def _render_advise_text(
@@ -581,13 +659,29 @@ def _handle_advise(args: Any) -> int:
             f"예: '{TOOL_NAME} advise . --advisor-input advice.json --json'",
             exit_code=EXIT_USAGE,
         )
-    scan = scan_repository(_ensure_repo_dir(args.target))
+    repo_dir = _ensure_repo_dir(args.target)
+    if args.stateless or args.dry_run:
+        scan = scan_repository(repo_dir)
+    else:
+        _, sealed_scan = session_store.require_select_sealed(
+            repo_dir, session_store.resolve_session_dir(repo_dir, args.session_dir)
+        )
+        scan = scan_result_from_dict(sealed_scan)
     decisions = select_strategies(scan, language_filter=args.language)
     packet = build_advisor_packet(scan, decisions)
     raw_advice = _load_external_advice(args, packet)
 
-    merged_selected, merged_rejected, violations = validate_and_merge_advice(decisions, raw_advice)
+    merged_selected, merged_rejected, violations = advisor_mod.validate_and_merge_advice(
+        decisions, raw_advice
+    )
     verdict = "FAIL" if violations else "PASS"
+    if not (args.stateless or args.dry_run):
+        session_store.record_advise_step(
+            repo_dir,
+            session_store.resolve_session_dir(repo_dir, args.session_dir),
+            {"selected": merged_selected, "rejected": merged_rejected, "violations": violations},
+            verdict,
+        )
     summary = {
         "repo_name": scan.repo_name,
         "advisor_name": str(raw_advice.get("advisor_name", "external-advisor")),
@@ -629,8 +723,18 @@ def _render_pg_plan_text(repo_name: str, plans: list[dict[str, Any]]) -> None:
 def _handle_pg_plan(args: Any) -> int:
     output_format = _resolve_format(args)
     repo_dir = _ensure_repo_dir(args.target)
-    scan = scan_repository(repo_dir)
+    if args.stateless or args.dry_run:
+        scan = scan_repository(repo_dir)
+    else:
+        _, sealed_scan = session_store.require_select_sealed(
+            repo_dir, session_store.resolve_session_dir(repo_dir, args.session_dir)
+        )
+        scan = scan_result_from_dict(sealed_scan)
     plans = build_pg_plan(repo_dir, scan)
+    if not (args.stateless or args.dry_run):
+        session_store.record_pg_plan_step(
+            repo_dir, session_store.resolve_session_dir(repo_dir, args.session_dir), plans
+        )
     verdict = "WARN" if plans else "PASS"
     summary = {
         "repo_name": scan.repo_name,
@@ -648,80 +752,9 @@ def _handle_pg_plan(args: Any) -> int:
     return EXIT_FAIL if (args.strict and verdict != "PASS") else EXIT_OK
 
 
-def _validate_verify_args(args: Any) -> tuple[bool, bool]:
-    has_snapshots = bool(args.before or args.after)
-    has_pg = bool(args.pg_dsn or args.pg_sql)
-    if not has_snapshots and not has_pg:
-        raise CliRuntimeError(
-            "VERIFY_INPUT_REQUIRED",
-            "--before/--after 또는 --pg-dsn/--pg-sql 중 하나 이상을 지정해야 합니다.",
-            f"예: '{TOOL_NAME} verify --before before.json --after after.json --json'",
-            exit_code=EXIT_USAGE,
-        )
-    if has_snapshots and (not args.before or not args.after):
-        raise CliRuntimeError(
-            "VERIFY_SNAPSHOT_PAIR_REQUIRED",
-            "--before와 --after는 함께 지정해야 합니다.",
-            "리팩토링 전후 scan --json 스냅샷 두 파일을 모두 전달하십시오.",
-            exit_code=EXIT_USAGE,
-        )
-    if has_pg and (not args.pg_dsn or not args.pg_sql):
-        raise CliRuntimeError(
-            "PG_VERIFY_ARGS_REQUIRED",
-            "--pg-dsn과 --pg-sql은 함께 지정해야 합니다.",
-            "로컬 테스트 PostgreSQL DSN과 검증 대상 마이그레이션 SQL 경로를 함께 전달하십시오.",
-            exit_code=EXIT_USAGE,
-        )
-    return has_snapshots, has_pg
-
-
-def _summarize_verify_checks(
-    checks: list[dict[str, Any]],
-    repo_label: str,
-) -> tuple[str, dict[str, Any]]:
-    fail_count = sum(1 for item in checks if item["status"] == "FAIL")
-    warn_count = sum(1 for item in checks if item["status"] == "WARN")
-    pass_count = sum(1 for item in checks if item["status"] == "PASS")
-    verdict = "FAIL" if fail_count > 0 else ("WARN" if warn_count > 0 else "PASS")
-    summary = {
-        "repo_name": repo_label,
-        "checks": len(checks),
-        "pass": pass_count,
-        "warn": warn_count,
-        "fail": fail_count,
-    }
-    return verdict, summary
-
-
-def _execute_verify_modes(args: Any) -> tuple[str, dict[str, Any], list[dict[str, Any]], str]:
-    has_snapshots, has_pg = _validate_verify_args(args)
-    checks: list[dict[str, Any]] = []
-    repo_label = "postgresql"
-    if has_snapshots:
-        before = load_scan_snapshot(args.before)
-        after = load_scan_snapshot(args.after)
-        repo_label = after.repo_name
-        _, _, snapshot_checks = verify_refactoring(
-            before, after, test_command=args.test_cmd, cwd=args.cwd, timeout=args.timeout
-        )
-        checks.extend(snapshot_checks)
-    if has_pg:
-        _, _, pg_checks = run_pg_catalog_verification(
-            args.pg_dsn,
-            args.pg_sql,
-            compat_old_sql=args.pg_compat_old,
-            compat_new_sql=args.pg_compat_new,
-            allow_nonlocal=args.pg_allow_nonlocal,
-            timeout=args.timeout,
-        )
-        checks.extend(pg_checks)
-    verdict, summary = _summarize_verify_checks(checks, repo_label)
-    return verdict, summary, checks, repo_label
-
-
 def _handle_verify(args: Any) -> int:
     output_format = _resolve_format(args)
-    verdict, summary, checks, repo_label = _execute_verify_modes(args)
+    verdict, summary, checks, repo_label = execute_verify_command(args)
     if output_format == "json":
         write_json_envelope("verify", verdict, summary, checks)
     elif output_format == "ndjson":
@@ -743,6 +776,8 @@ def _dispatch_command(args: Any) -> int:
     if getattr(args, "show_version", False):
         safe_write_line(f"{TOOL_NAME} {__version__}", flush=True)
         return EXIT_OK
+    if str(args.command) == "session":
+        return handle_session_command(args, _resolve_format(args))
     handlers = {
         "preflight": _handle_preflight,
         "catalog": _handle_catalog,

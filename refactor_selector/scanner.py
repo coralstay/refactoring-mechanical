@@ -76,10 +76,15 @@ EXCLUDED_DIRS: frozenset[str] = frozenset(
         ".opensource",
         ".book-sources",
         ".worktrees",
+        ".refactor-selector",
         "contents",
         "content_data",
         "oss-src",
+        "official-docs",
         "ref",
+        "references",
+        "third_party",
+        "third-party",
         "vendor",
     }
 )
@@ -106,7 +111,8 @@ TOOL_PROBES: tuple[str, ...] = (
     "sqlfluff",
     "squawk",
     "pgroll",
-    "gh-ost",
+    "pg_repack",
+    "psql",
     "flyway",
     "alembic",
     "terraform",
@@ -470,7 +476,11 @@ def _finalize_scan_result(root: Path, state: _ScanAccumulator) -> RepoScanResult
     is_git_repo, head_commit, git_hotspots = _collect_git_hotspots(root, state.file_languages)
     database_signals = _build_database_signals(state)
     readiness = assess_readiness(
-        root, state.test_files, state.readiness_configs, has_migration_tool=state.has_migration_tool
+        root,
+        state.test_files,
+        state.readiness_configs,
+        has_migration_tool=state.has_migration_tool,
+        detected_languages=set(state.lang_files),
     )
     if readiness.readiness_grade in ("L0_UNMEASURED", "L1_MINIMAL"):
         state.signals.append(

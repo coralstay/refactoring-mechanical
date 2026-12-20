@@ -91,17 +91,22 @@ class TestCliContract(unittest.TestCase):
         self.assertEqual(first["tool"], "refactor-selector")
 
     def test_scan_to_select_pipe_and_actionable_error_envelope(self) -> None:
-        scan_proc = self._run("scan", str(REPO_ROOT), "--json")
+        scan_proc = self._run("scan", str(REPO_ROOT), "--stateless", "--json")
         self.assertEqual(scan_proc.returncode, 0)
         select_proc = self._run(
-            "select", "--from-stdin", "--emit-advisor-packet", "--json", stdin_text=scan_proc.stdout
+            "select",
+            "--from-stdin",
+            "--stateless",
+            "--emit-advisor-packet",
+            "--json",
+            stdin_text=scan_proc.stdout,
         )
         self.assertEqual(select_proc.returncode, 0)
         sel = json.loads(select_proc.stdout)
         self.assertIn("advisor_packet", sel)
         self.assertEqual(sel["verdict"], "PASS")
 
-        err_proc = self._run("scan", "/nonexistent/path/for/refactor-selector", "--json")
+        err_proc = self._run("scan", "/nonexistent/path/for/refactor-selector", "--stateless", "--json")
         self.assertEqual(err_proc.returncode, 2)
         err_obj = json.loads(err_proc.stdout)
         self.assertEqual(err_obj["verdict"], "FAIL")
@@ -139,7 +144,7 @@ class TestCliContract(unittest.TestCase):
     def test_end_to_end_advise_cli_via_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tpath = Path(tmp)
-            sel_proc = self._run("select", str(REPO_ROOT), "--emit-advisor-packet", "--json")
+            sel_proc = self._run("select", str(REPO_ROOT), "--stateless", "--emit-advisor-packet", "--json")
             self.assertEqual(sel_proc.returncode, 0)
             pkt = json.loads(sel_proc.stdout)["advisor_packet"]
             allowed = pkt["allowed_strategy_ids"]
@@ -163,7 +168,7 @@ class TestCliContract(unittest.TestCase):
                 encoding="utf-8",
             )
             adv_proc = self._run(
-                "advise", str(REPO_ROOT), "--advisor-input", str(advice_file), "--json"
+                "advise", str(REPO_ROOT), "--stateless", "--advisor-input", str(advice_file), "--json"
             )
             self.assertEqual(adv_proc.returncode, 0)
             out = json.loads(adv_proc.stdout)

@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import shlex
 import subprocess
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -157,23 +158,40 @@ def _run_test_gate(
     }
 
 
+def _collect_test_commands(
+    test_command: str | None,
+    test_commands: Sequence[str] | None,
+) -> list[str]:
+    collected: list[str] = []
+    if test_command:
+        collected.append(test_command)
+    if test_commands:
+        collected.extend(command for command in test_commands if command)
+    return list(dict.fromkeys(collected))
+
+
 def verify_refactoring(
     before: RepoScanResult,
     after: RepoScanResult,
     *,
     test_command: str | None = None,
+    test_commands: Sequence[str] | None = None,
     cwd: str | Path | None = None,
     timeout: int = DEFAULT_TEST_TIMEOUT,
 ) -> tuple[str, dict[str, Any], list[dict[str, Any]]]:
-    """Compare before/after scan snapshots and optionally run verification test command."""
+    """Compare before/after scan snapshots and optionally run one or more verification test commands."""
     checks = _build_metric_checks(before, after)
-    if test_command:
-        work_dir = str(cwd) if cwd else after.repo_path
-        checks.append(_run_test_gate(test_command, work_dir, timeout))
+    commands_to_run = _collect_test_commands(test_command, test_commands)
+    work_dir = str(cwd) if cwd else after.repo_path
+    for index, command in enumerate(commands_to_run, start=1):
+        gate = _run_test_gate(command, work_dir, timeout)
+        if len(commands_to_run) > 1:
+            gate["check_id"] = f"VERIFY-05.{index}"
+        checks.append(gate)
 
     fail_count = sum(1 for item in checks if item["status"] == "FAIL")
     warn_count = sum(1 for item in checks if item["status"] == "WARN")
-    pass_count = sum(1 for item in checks if item["status"] == "PASS")
+    pass_count = len(checks) - fail_count - warn_count
     verdict = "FAIL" if fail_count > 0 else ("WARN" if warn_count > 0 else "PASS")
     summary = {
         "repo_name": after.repo_name,

@@ -20,7 +20,7 @@ updated_date: '2026-12-20'
 | 문서 역할 | 경로 | 설명 |
 | :--- | :--- | :--- |
 | **저장소 대문** | [`README.md`](../README.md) | 5단 요약 카드, 파이프라인 구조, 빠른 시작, 적용 경계 |
-| **상세 아키텍처 · 운영 가이드** | [`docs/GUIDE.md`](GUIDE.md) | `Why · How · Verify · Limit`, 9개 언어군·20종 전략 카탈로그, LLM 파이프 계약 |
+| **상세 아키텍처 · 운영 가이드** | [`docs/GUIDE.md`](GUIDE.md) | `Why · How · Verify · Limit`, 순서 강제 세션 엔진, 13개 언어군·8개 프레임워크·27종 전략 카탈로그, LLM 파이프 계약 |
 | **보안 · 파이프 통신 경계** | [`docs/security-boundary.md`](security-boundary.md) | 읽기 전용 경계, `AE-09` 파이프 격리, LLM 비신뢰 출력 차단, 타 에이전트 저장소 경계 |
 | **참고 규격 · CLI 정본 미러** | [`references/README.md`](../references/README.md) | 기존 CLI 표준·루브릭 12종 미러 및 독트리 다언어·DB 테이블 리팩토링 출처 |
 | **독트리 리팩토링 서지·표준 카탈로그** | [`references/doctree/refactoring-corpus-catalog.md`](../references/doctree/refactoring-corpus-catalog.md) | 독트리 5대 공학 분야 100권(`ISBN-13`) 및 공개 테스트·아키텍처·스타일 표준 16종 |
@@ -38,3 +38,4 @@ updated_date: '2026-12-20'
 | [`schemas/refactor-selection.v1.schema.json`](../schemas/refactor-selection.v1.schema.json) | `select` 서브커맨드 전략 판정 레코드 계약 |
 | [`schemas/refactor-pg-plan.v1.schema.json`](../schemas/refactor-pg-plan.v1.schema.json) | `pg-plan` 서브커맨드 PostgreSQL 3-릴리스 무중단 청사진 계약 |
 | [`schemas/refactor-advisor.v1.schema.json`](../schemas/refactor-advisor.v1.schema.json) | `advise` 서브커맨드 외부 대규모 언어 모델 JSON 응답 계약 |
+| [`schemas/refactor-session.v1.schema.json`](../schemas/refactor-session.v1.schema.json) | `session` 순서 강제 원장(`.refactor-selector/session.json`) 및 `SHA-256` 봉인 계약 |

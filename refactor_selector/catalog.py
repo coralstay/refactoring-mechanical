@@ -308,7 +308,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "정적 도달성 분석으로 미사용 임포트·미호출 지역 함수·도달 불가 분기를 탐지하고 "
             "제거해 인지 부하와 리팩토링 표면을 축소합니다."
         ),
-        trigger_signals=("DEAD_OR_UNUSED_CODE", "LONG_FILE"),
+        trigger_signals=("DEAD_OR_UNUSED_CODE",),
         recommended_tools=("vulture", "ruff", "clang-tidy", "tsc", "eslint", "swiftlint", "shellcheck"),
         verification_gates=(
             "정적 분석 미사용 심볼 건수 감소",
@@ -550,7 +550,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "비대한 React/Next.js 컴포넌트에서 상태·부작용 로직을 커스텀 훅으로 추출하고 "
             "'use client' 경계를 말단 인터랙티브 컴포넌트로 축소하며 위험한 DOM 주입을 제거합니다."
         ),
-        trigger_signals=("REACT_NEXT_PATTERN", "LONG_FILE", "DEEP_NESTING"),
+        trigger_signals=("REACT_NEXT_PATTERN",),
         recommended_tools=("tsc", "eslint", "vitest", "playwright", "jscodeshift"),
         verification_gates=(
             "eslint --max-warnings 0 · tsc --noEmit · next build 종료 코드 0",
@@ -569,7 +569,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "HTML 인라인 스타일 과다와 CSS !important 남용·하드코딩 색상/간격 리터럴을 "
             "시맨틱 마크업과 CSS Custom Properties(디자인 토큰)·단일 책임 유틸리티 클래스로 정리합니다."
         ),
-        trigger_signals=("HTML_CSS_SMELL", "LONG_FILE"),
+        trigger_signals=("HTML_CSS_SMELL",),
         recommended_tools=("stylelint", "prettier", "htmlhint", "playwright"),
         verification_gates=(
             "stylelint 및 HTML 구문 검사 위반 감소",
@@ -588,7 +588,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             ".razor 컴포넌트 내부의 비대한 @code 블록과 직접 HttpClient/데이터 접근 로직을 "
             "partial class 코드비하인드(.razor.cs)와 주입 서비스 인터페이스로 기계적 분리합니다."
         ),
-        trigger_signals=("BLAZOR_CODE_BEHIND_NEEDED", "LONG_FILE", "DEEP_NESTING"),
+        trigger_signals=("BLAZOR_CODE_BEHIND_NEEDED",),
         recommended_tools=("dotnet-format", "roslyn-analyzers", "bunit", "xunit"),
         verification_gates=(
             "dotnet build /warnaserror 및 dotnet format --verify-no-changes 통과",
@@ -607,7 +607,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "Swift 코드의 강제 언래핑/캐스팅(as!/try!), @unchecked Sendable, 비대 타입을 "
             "guard let·타입 안전 오류 전파·Sendable 값 타입·순수 코어/CLI 경계로 기계적 전환합니다."
         ),
-        trigger_signals=("SWIFT_UNSAFE_OR_CONCURRENCY", "LONG_FILE", "DEEP_NESTING"),
+        trigger_signals=("SWIFT_UNSAFE_OR_CONCURRENCY",),
         recommended_tools=("swiftformat", "swiftlint", "swift-test"),
         verification_gates=(
             "swift build 엄격 동시성 경고 0건",
@@ -627,7 +627,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "FastAPI 라우트 모듈에 혼재된 비즈니스 로직, 비동기 핸들러 내 동기 블로킹 호출, "
             "원시 dict 입출력을 Pydantic 모델·Depends 주입·순수 서비스 계층으로 기계적 분리합니다."
         ),
-        trigger_signals=("FASTAPI_FAT_ROUTE", "LARGE_FUNCTION", "LONG_FILE"),
+        trigger_signals=("FASTAPI_FAT_ROUTE",),
         recommended_tools=("ruff", "pytest", "vulture"),
         verification_gates=(
             "FastAPI TestClient 슬라이스 및 OpenAPI 스키마 계약 차분 0건",
@@ -647,7 +647,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "Spring Boot 컨트롤러/서비스의 @Autowired 필드 주입을 불변 생성자 주입으로 기계적 "
             "치환하고 비대 웹 컨트롤러에서 도메인 유스케이스와 영속성 경계를 분리합니다."
         ),
-        trigger_signals=("SPRING_DI_OR_BOUNDARY", "LONG_FILE", "DEEP_NESTING"),
+        trigger_signals=("SPRING_DI_OR_BOUNDARY",),
         recommended_tools=("openrewrite", "spotless", "junit5", "gradle"),
         verification_gates=(
             "Gradle/Maven 컴파일 및 Spring Slice/ArchUnit 테스트 통과",
@@ -690,7 +690,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "PostgreSQL 컬럼 이름 변경(RENAME), 타입 변경(재작성 유발 TYPE), 삭제(DROP)를 "
             "pg-plan 3-릴리스 청사진(Expand -> 기본 키 청크 백필 + 이중 쓰기 -> Contract)으로 분해합니다."
         ),
-        trigger_signals=("DB_UNSAFE_DDL", "DB_DESTRUCTIVE_ALTER"),
+        trigger_signals=("DB_DESTRUCTIVE_ALTER",),
         recommended_tools=("pgroll", "pg_repack", "flyway", "alembic", "squawk", "psql"),
         verification_gates=(
             "구·신 애플리케이션 SQL 과도기 이중 호환 실측 통과(PG-VERIFY-03/04)",
@@ -713,7 +713,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "PostgreSQL NOT NULL·CHECK·FOREIGN KEY 제약을 직접 전 테이블 스캔 락 대신 "
             "외래 키 인덱스 선행(CONCURRENTLY) + ADD CONSTRAINT NOT VALID -> VALIDATE CONSTRAINT로 강화합니다."
         ),
-        trigger_signals=("DB_UNSAFE_DDL", "DB_CONSTRAINT_RISK"),
+        trigger_signals=("DB_CONSTRAINT_RISK",),
         recommended_tools=("squawk", "pgroll", "flyway", "alembic", "psql"),
         verification_gates=(
             "제약 위반 및 고아 레코드 0건 사전 계측",
@@ -736,7 +736,7 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "SELECT * 확장, 쉼표 구분 목록(Jaywalking)의 교차 테이블 분리, 선행 와일드카드 LIKE 등 "
             "PostgreSQL 쿼리 안티패턴을 결정론적 SQL과 정규화 구조로 리팩토링합니다."
         ),
-        trigger_signals=("DB_SQL_ANTIPATTERN", "SQL_FILE_PRESENT"),
+        trigger_signals=("DB_SQL_ANTIPATTERN",),
         recommended_tools=("sqlfluff", "squawk", "flyway", "psql"),
         verification_gates=(
             "동일 테스트 픽스처 대상 PostgreSQL 쿼리 결과 집합 100% 일치",

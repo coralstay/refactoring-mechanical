@@ -206,16 +206,84 @@ def _detect_extra_path_tools(
     return static_gates, mutation_tools, measurement_tools
 
 
-def _commands_for_single_config(rel_path: str, text: str) -> list[str]:
+_TOOL_REQUIRED_LANGUAGES: dict[str, frozenset[str]] = {
+    "archunit": frozenset({"java", "kotlin"}),
+    "checkstyle": frozenset({"java"}),
+    "detekt": frozenset({"kotlin"}),
+    "jacoco": frozenset({"java", "kotlin"}),
+    "pitest": frozenset({"java", "kotlin"}),
+    "ruff": frozenset({"python"}),
+    "mypy": frozenset({"python"}),
+    "pyright": frozenset({"python"}),
+    "pytest-cov": frozenset({"python"}),
+    "coverage-py": frozenset({"python"}),
+    "mutmut": frozenset({"python"}),
+    "pytest-mutation": frozenset({"python"}),
+    "eslint": frozenset({"javascript", "typescript"}),
+    "tsc": frozenset({"javascript", "typescript"}),
+    "vitest-coverage": frozenset({"javascript", "typescript"}),
+    "stryker": frozenset({"javascript", "typescript"}),
+    "swiftlint": frozenset({"swift"}),
+    "swift-coverage": frozenset({"swift"}),
+    "clang-tidy": frozenset({"c", "cpp"}),
+    "llvm-cov": frozenset({"c", "cpp"}),
+    "dotnet-format": frozenset({"csharp-blazor"}),
+    "dotnet-coverlet": frozenset({"csharp-blazor"}),
+    "sqlfluff": frozenset({"sql-database"}),
+    "squawk": frozenset({"sql-database"}),
+}
+
+
+def _filter_tools_by_language(
+    tools: set[str],
+    detected_languages: set[str] | None,
+    has_migration_tool: bool,
+) -> set[str]:
+    if detected_languages is None:
+        return tools
+    effective_langs = set(detected_languages)
+    if has_migration_tool:
+        effective_langs.add("sql-database")
+    filtered: set[str] = set()
+    for tool_name in tools:
+        required = _TOOL_REQUIRED_LANGUAGES.get(tool_name)
+        if required is None or required.intersection(effective_langs):
+            filtered.add(tool_name)
+    return filtered
+
+
+def _gradle_command_for_config(repo_root: Path, rel_path: str) -> list[str]:
+    parent_dir = Path(rel_path).parent
+    if parent_dir == Path("."):
+        return ["./gradlew test"] if (repo_root / "gradlew").is_file() else ["gradle test"]
+    wrapper_path = repo_root / parent_dir / "gradlew"
+    if wrapper_path.is_file():
+        return [f"./{(parent_dir / 'gradlew').as_posix()} -p {parent_dir.as_posix()} test"]
+    return []
+
+
+def _pytest_command_for_config(repo_root: Path, rel_path: str, text: str) -> list[str]:
+    if "pytest" not in text.lower():
+        return []
+    parent_dir = Path(rel_path).parent
+    if parent_dir == Path("."):
+        return ["pytest"]
+    venv_pytest = repo_root / parent_dir / ".venv" / "bin" / "pytest"
+    if venv_pytest.is_file():
+        return [f"{(parent_dir / '.venv' / 'bin' / 'pytest').as_posix()} {parent_dir.as_posix()}"]
+    return [f"pytest {parent_dir.as_posix()}"]
+
+
+def _commands_for_single_config(repo_root: Path, rel_path: str, text: str) -> list[str]:
     name = Path(rel_path).name.lower()
     if name == "package.json":
         return _package_json_commands(rel_path, text)
-    if name == "pyproject.toml" and "pytest" in text.lower():
-        return ["pytest"]
-    if name == "package.swift":
+    if name == "pyproject.toml":
+        return _pytest_command_for_config(repo_root, rel_path, text)
+    if name == "package.swift" and "/" not in rel_path:
         return ["swift test"]
-    if name in ("build.gradle", "build.gradle.kts") and "/" not in rel_path:
-        return ["./gradlew test"]
+    if name in ("build.gradle", "build.gradle.kts"):
+        return _gradle_command_for_config(repo_root, rel_path)
     if name.endswith(".csproj"):
         return ["dotnet test"]
     return []
@@ -228,14 +296,15 @@ def _infer_baseline_commands(
 ) -> tuple[str, ...]:
     commands: list[str] = []
     for rel_path, text in sorted(config_files.items()):
-        commands.extend(_commands_for_single_config(rel_path, text))
+        commands.extend(_commands_for_single_config(repo_root, rel_path, text))
     has_py_tests = any(path.endswith(".py") for path in test_files)
-    if has_py_tests and "pytest" not in commands:
+    has_pytest_command = any("pytest" in command for command in commands)
+    if has_py_tests and not has_pytest_command:
         commands.append("python3 -B -m unittest discover -s tests -v")
     deduped = list(dict.fromkeys(commands))
     if not deduped and (repo_root / "Makefile").is_file():
         deduped.append("make test")
-    return tuple(deduped[:5])
+    return tuple(deduped[:6])
 
 
 def _package_json_commands(rel_path: str, text: str) -> list[str]:
@@ -333,20 +402,27 @@ def assess_readiness(
     config_files: Mapping[str, str],
     *,
     has_migration_tool: bool = False,
+    detected_languages: set[str] | None = None,
 ) -> MeasurementReadiness:
     """Assess zero-step test strength, static gates, and empirical measurement readiness."""
     corpus = "\n".join(config_files.values()).lower()
     test_layers = _detect_test_layers(test_files, corpus)
-    coverage_set = _match_token_rules(corpus, _COVERAGE_RULES)
-    mutation_set = _match_token_rules(corpus, _MUTATION_RULES)
-    static_set = _match_token_rules(corpus, _STATIC_GATE_RULES)
+    coverage_set = _filter_tools_by_language(
+        _match_token_rules(corpus, _COVERAGE_RULES), detected_languages, has_migration_tool
+    )
+    mutation_set = _filter_tools_by_language(
+        _match_token_rules(corpus, _MUTATION_RULES), detected_languages, has_migration_tool
+    )
+    static_set = _filter_tools_by_language(
+        _match_token_rules(corpus, _STATIC_GATE_RULES), detected_languages, has_migration_tool
+    )
     measure_set = _match_token_rules(corpus, _MEASUREMENT_RULES)
 
     extra_static, extra_mut, extra_measure = _detect_extra_path_tools(
         config_files, test_files, has_migration_tool
     )
-    static_set.update(extra_static)
-    mutation_set.update(extra_mut)
+    static_set.update(_filter_tools_by_language(extra_static, detected_languages, has_migration_tool))
+    mutation_set.update(_filter_tools_by_language(extra_mut, detected_languages, has_migration_tool))
     measure_set.update(extra_measure)
 
     coverage_tools = tuple(sorted(coverage_set))
@@ -417,3 +493,13 @@ def run_baseline_command(
         "status": "PASS" if passed else "FAIL",
         "detail": detail,
     }
+
+
+def run_baseline_commands(
+    commands: Iterable[str],
+    work_dir: str | Path,
+    *,
+    timeout: int = DEFAULT_BASELINE_TIMEOUT,
+) -> list[dict[str, Any]]:
+    """Execute one or more baseline commands sequentially without shell=True."""
+    return [run_baseline_command(command, work_dir, timeout=timeout) for command in commands]

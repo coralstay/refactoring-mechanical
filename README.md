@@ -16,8 +16,8 @@ updated_date: '2026-12-20'
 <!-- [한계] 본 도구는 전략 진단·선택·조언 가드레일·사후 검증까지만 수행하는 읽기 전용 엔진이며, 실제 소스 코드 변환은 언어별 정적 도구(ruff·clang-tidy·openrewrite·pgroll 등)와 코딩 에이전트에 위임한다. -->
 
 - **소개**: `Python(FastAPI·Alembic)`, `C`, `C++`, `Java(Spring Boot)`, `Kotlin`, `JavaScript`, `TypeScript(React·Next.js)`, `HTML/CSS`, `C#/Blazor`, `Swift`, `SQL/데이터베이스 테이블`, `POSIX Shell`, `HCL/YAML` 13개 언어군과 8개 프레임워크를 대상으로 저장소별 기계적 리팩토링 전략을 결정론적으로 계측·선택하고, 외부 `Large Language Model (대규모 언어 모델)` 또는 코딩 에이전트의 파이프 조언을 안전 가드레일로 검증하는 무의존성 Python 3.9+ 명령줄 인터페이스입니다.
-- **실측 · 특징**: 시스템 Python 3.9 이상 표준 라이브러리 전용(외부 의존성 0개 · 네트워크/API 직접 호출 0건), 0단계 `preflight`(`L0`~`L3`) 5축 측정·테스트 준비도 게이트, **PostgreSQL 단일 고정** 정적 규칙(`PG-01`~`PG-10`)·3-릴리스 청사진(`pg-plan`)·`relfilenode` 실측 게이트, 13개 언어군 · 8개 프레임워크 · 27종 전략, `CLI-01`~`CLI-09` 및 `AE-01`~`AE-09` 규격 준수.
-- **설치 · CLI**: `./refactor-selector.py` (`preflight`, `catalog`, `scan`, `select`, `pg-plan`, `advise`, `verify`) · [`schemas/`](schemas/) 도메인 계약 5종 · [`references/`](references/README.md) 워크스페이스 규칙 정본 12종 + 독트리 자료 3종
+- **실측 · 특징**: 시스템 Python 3.9 이상 표준 라이브러리 전용(외부 의존성 0개 · 네트워크/API 직접 호출 0건), **0~4단계 순서 강제 세션 상태 머신**(`.refactor-selector/session.json` · `SHA-256` 산출물 봉인 · `STEP_ORDER_VIOLATION` 차단 · `--stateless` 읽기 전용 진단), 0단계 `preflight`(`L0`~`L3`) 모노레포 다중 기준선 테스트 실행, **PostgreSQL 단일 고정** 정적 규칙(`PG-01`~`PG-10`)·3-릴리스 순서 잠금(`expand->migrate->contract`)·`relfilenode` 실측 게이트, 13개 언어군 · 8개 프레임워크 · 27종 전략, `CLI-01`~`CLI-09` 및 `AE-01`~`AE-09` 규격 준수.
+- **설치 · CLI**: `./refactor-selector.py` (`preflight`, `catalog`, `scan`, `select`, `pg-plan`, `advise`, `verify`, `session`) · [`schemas/`](schemas/) 도메인 계약 6종 · [`references/`](references/README.md) 워크스페이스 규칙 정본 12종 + 독트리 자료 3종
 - **설계 · 운영 문서**: [상세 아키텍처 · 운영 가이드 (`docs/GUIDE.md`)](docs/GUIDE.md) · [보안 · 파이프 경계 (`docs/security-boundary.md`)](docs/security-boundary.md) · [통합 도움말 · 입출력 규격 (`references/cli-standards/03-unified-help-and-io-spec.md`)](references/cli-standards/03-unified-help-and-io-spec.md) · [전체 문서 색인 (`docs/README.md`)](docs/README.md)
 - **실측 · 근거**: [표준 검증 리포트 (`docs/docsync/VERIFICATION.md`)](docs/docsync/VERIFICATION.md) · [단일 사실 원장 (`docs/docsync/facts.v1.json`)](docs/docsync/facts.v1.json) · [참고 정본 (`references/README.md`)](references/README.md) · [`LICENSE`](LICENSE)
 
@@ -35,15 +35,16 @@ flowchart LR
     Advise --> Verify["4. verify<br/>전후 스캔 차분 · 테스트 명령 행위 보존 게이트"]
 ```
 
-| 서브커맨드 | 역할 | 부작용 | 대표 파이프 출력 |
+| 서브커맨드 | 역할 | 세션 기록 | 대표 파이프 출력 |
 | :--- | :--- | :---: | :--- |
-| **`preflight`** | 0단계 테스트 계층·커버리지·변이·정적·실측 도구 준비도(`L0`~`L3`) 및 선택적 기준선 실행 | 없음(기본) | `refactor-preflight.v1` 봉투 |
+| **`preflight`** | 0단계 5축 준비도(`L0`~`L3`) 및 모노레포 다중 기준선 테스트 실행(`--run-baseline`) | `session.json` 시작 | `refactor-preflight.v1` 봉투 |
 | **`catalog`** | 지원 언어 13종 · 프레임워크 8종과 기계적 리팩토링 전략 27종 조회 | 없음 | `cli-envelope.v1` / `NDJSON` |
-| **`scan`** | 저장소 언어·프레임워크 분포, 테스트 안전망, Git 핫스팟, 정적·SQL/Alembic DDL 위험 신호 계측 | 없음 | `refactor-scan.v1` 봉투 |
-| **`select`** | 스캔 원장 기반 전략 우선순위 산출, 사전 조건 차단 및 `advisor_packet` 생성 | 없음 | `refactor-selection.v1` 봉투 |
-| **`pg-plan`** | PostgreSQL 전용 `PG-01`~`PG-10` 위반 탐지 및 3-릴리스 `Expand-Migrate-Contract` 청사진 생성 | 없음 | `refactor-pg-plan.v1` 봉투 |
-| **`advise`** | 외부 대규모 언어 모델 JSON 조언을 가드레일 검증 후 실행 계획으로 병합 | 없음 | 승인 전략 목록 및 위반 리포트 |
-| **`verify`** | 전후 스캔 차분·테스트 명령 및 선택적 로컬 PostgreSQL `relfilenode`·이중 호환 실측 판정 | 없음(기본) | `VERIFY-01`~`05`, `PG-VERIFY-01`~`04` |
+| **`scan`** | 1단계 저장소 계측 및 `before.json` `SHA-256` 봉인(0단계 기준선 통과 선행 필수) | `before.json` 봉인 | `refactor-scan.v1` 봉투 |
+| **`select`** | 2단계 스캔 봉인 원장 기반 전략 선별·차단 및 `advisor_packet` 생성 | `selection.json` 봉인 | `refactor-selection.v1` 봉투 |
+| **`pg-plan`** | 3b단계 PostgreSQL `PG-01`~`PG-10` 탐지 및 3-릴리스 청사진·릴리스 잠금 초기화 | `pg-plan.json` 봉인 | `refactor-pg-plan.v1` 봉투 |
+| **`advise`** | 3단계 외부 대규모 언어 모델 JSON 조언 가드레일 검증 후 실행 계획 병합 | `plan.json` 봉인 | 승인 전략 목록 및 위반 리포트 |
+| **`verify`** | 4단계 봉인 `before.json` 대조·전 스택 테스트 자동 재실행·PostgreSQL 릴리스 순서·`relfilenode` 실측 | `after.json` 봉인 | `VERIFY-01`~`05`, `PG-VERIFY-01`~`04` |
+| **`session`** | 순서 강제 세션 상태·`SHA-256` 무결성·다음 필수 명령 조회(`status`) 및 초기화(`reset`) | 조회/정리 | `refactor-session.v1` 상태 |
 
 ---
 
@@ -52,19 +53,21 @@ flowchart LR
 ```text
 refactor-selector/
 ├── refactor-selector.py             # 최상위 실행 명령줄 인터페이스 진입점 (Python 3.9+, 0755)
-├── refactor_selector/               # 함수형 코어 · 명령형 셸 분리 패키지 (11개 모듈)
+├── refactor_selector/               # 함수형 코어 · 명령형 셸 분리 패키지 (13개 모듈)
 │   ├── __init__.py · models.py      # 버전 · 불변 도메인 모델 (MeasurementReadiness 포함)
 │   ├── runtime.py                   # CLI-01~CLI-09 런타임 · NO_COLOR · 살균 · SIGPIPE 141
 │   ├── catalog.py                   # 13개 언어군 · 8개 프레임워크 · 27종 전략 정본
-│   ├── preflight.py                 # 0단계 5축 측정·테스트 준비도(L0~L3) 및 기준선 실행기
+│   ├── preflight.py                 # 0단계 5축 준비도(L0~L3) · 언어 교차 필터 · 다중 기준선 실행기
+│   ├── session.py                   # 0~4단계 순서 강제 상태 머신 · SHA-256 봉인 · PG 릴리스 잠금
 │   ├── pg_engine.py                 # PostgreSQL 단일 고정 PG-01~10 · pg-plan · relfilenode 실측 게이트
 │   ├── analyzers.py                 # Python/FastAPI · React/Next · HTML/CSS · Blazor · Swift 정적 분석기
-│   ├── scanner.py                   # 외부 참조(oss-src/ref) 격리 다언어·프레임워크·Git 핫스팟 스캐너
+│   ├── scanner.py                   # 외부 참조(references/oss-src/ref)·.refactor-selector 격리 스캐너
 │   ├── selector.py                  # 순수 함수형 전략 선택기 · L0/L1 안전망 차단 · advisor_packet
 │   ├── advisor.py                   # 외부 LLM 파이프 어댑터 · 환각/차단 전략 강행 거부 가드레일
-│   ├── verifier.py                  # 전후 스캔 차분 · 테스트 명령 행위 보존 검증 게이트
-│   └── cli.py                       # 표준 6절 도움말 및 7개 서브커맨드 라우터
-├── schemas/                         # 도메인 JSON Schema 2020-12 5종 (preflight · scan · selection · pg-plan · advisor)
+│   ├── verifier.py                  # 전후 스캔 차분 · 다중 테스트 명령 행위 보존 검증 게이트
+│   ├── workflow_cli.py              # session status/reset 및 순서 강제 verify 워크플로 어댑터
+│   └── cli.py                       # 표준 6절 도움말 및 8개 서브커맨드 라우터
+├── schemas/                         # 도메인 JSON Schema 2020-12 6종 (preflight · scan · selection · pg-plan · advisor · session)
 ├── references/                      # 워크스페이스 기존 CLI 규칙·평가 정본 12종 미러 + 독트리 출처 색인
 ├── docs/                            # GUIDE.md · security-boundary.md · README.md · docsync/
 ├── tests/                           # 다언어/DB 전략 · LLM 가드레일 · 검증 · CLI-01~09 계약 테스트
@@ -77,24 +80,27 @@ refactor-selector/
 ## 3. 빠른 시작
 
 ```bash
-# 0) 0단계 테스트 강도·커버리지·정적·실측 도구 준비도(L0~L3) 점검
-./refactor-selector.py preflight /path/to/repo --json
+# 0) 0단계 테스트 강도·커버리지·정적·실측 준비도(L0~L3) 및 실제 기준선 테스트 통과 기록
+./refactor-selector.py preflight /path/to/repo --run-baseline --json
 
-# 1) 지원 언어 13종 · 프레임워크 8종 및 27종 기계적 리팩토링 전략 카탈로그 조회
-./refactor-selector.py catalog --json
+# 1) 1단계 기준선 스냅샷 봉인 (0단계 미통과 시 STEP_ORDER_VIOLATION으로 차단)
+./refactor-selector.py scan /path/to/repo --json
 
-# 2) 대상 저장소 스캔 -> 파이프로 전략 선택 및 대규모 언어 모델 조언 패킷 생성
-./refactor-selector.py scan /path/to/repo --json | ./refactor-selector.py select --from-stdin --emit-advisor-packet --json
+# 2) 2단계 전략 선별·차단 및 대규모 언어 모델 조언 패킷 생성
+./refactor-selector.py select /path/to/repo --emit-advisor-packet --json
 
-# 3) PostgreSQL 마이그레이션 3-릴리스 무중단 청사진(PG-01~PG-10) 생성
+# 3) 3단계(선택) 외부 코딩 에이전트 JSON 조언 가드레일 검증 / 3b단계 PostgreSQL 3-릴리스 청사진
+./refactor-selector.py advise /path/to/repo --advisor-input advice.json --json
 ./refactor-selector.py pg-plan /path/to/repo --json
 
-# 4) 외부 코딩 에이전트 또는 파이프 명령의 JSON 조언 가드레일 검증 및 병합
-./refactor-selector.py advise /path/to/repo --advisor-input advice.json --json
+# 4) 4단계 리팩토링 완료 후 봉인 before.json 대조 + 0단계 기준선 테스트 자동 재실행
+./refactor-selector.py verify /path/to/repo --strict --json
+# PostgreSQL 3-릴리스 순서 강제 실측 (expand -> migrate -> contract)
+./refactor-selector.py verify /path/to/repo --pg-release expand --pg-dsn "postgresql://localhost:5432/testdb" --pg-sql V6__expand.sql --json
 
-# 5) 리팩토링 전후 스캔 비교 및 로컬 테스트 PostgreSQL relfilenode·이중 호환 실측
-./refactor-selector.py verify --before before.json --after after.json --test-cmd "python3 -m unittest" --json
-./refactor-selector.py verify --pg-dsn "postgresql://localhost:5432/testdb" --pg-sql migration.sql --json
+# 5) 세션 상태·SHA-256 무결성 조회 및 초기화 (단순 읽기 전용 진단은 --stateless 명시)
+./refactor-selector.py session status /path/to/repo --json
+./refactor-selector.py session reset /path/to/repo --dry-run --json
 
 # 6) 테스트 · 블랙박스 CLI 계약 감사 · 린트 · 문서 정합성 일괄 검증
 python3 -B -m unittest discover -s tests -v
@@ -112,7 +118,7 @@ ruff check . && source-header lint --strict . && docsync check . --strict
 | **보안 · 파이프 통신 경계** | [`docs/security-boundary.md`](docs/security-boundary.md) | 읽기 전용 원칙, `AE-09` 파이프 전용 격리, 비신뢰 LLM 출력 가드레일, `*.bak` 격리 |
 | **전체 문서 색인** | [`docs/README.md`](docs/README.md) | 저장소 내 모든 문서·스키마·참조 정본 통합 색인 |
 | **명령줄 규칙 정본 · 출처** | [`references/README.md`](references/README.md) | 기존 CLI 표준·루브릭 12종 미러 및 독트리·서비스 다언어·DB 테이블 리팩토링 근거 |
-| **도메인 JSON 스키마** | [`schemas/`](schemas/) | `refactor-preflight.v1`, `refactor-scan.v1`, `refactor-selection.v1`, `refactor-pg-plan.v1`, `refactor-advisor.v1` 스키마 5종 |
+| **도메인 JSON 스키마** | [`schemas/`](schemas/) | `refactor-preflight.v1`, `refactor-scan.v1`, `refactor-selection.v1`, `refactor-pg-plan.v1`, `refactor-advisor.v1`, `refactor-session.v1` 스키마 6종 |
 | **표준 검증 리포트** | [`docs/docsync/VERIFICATION.md`](docs/docsync/VERIFICATION.md) | `docsync` 단일 사실 원장 기반 결정론 검증 요약 |
 
 ---

@@ -45,10 +45,16 @@ _SQL_DDL_RE = re.compile(r"\b(ALTER\s+TABLE|CREATE\s+(?:UNIQUE\s+)?INDEX|DROP\s+
 _LOCK_TIMEOUT_RE = re.compile(r"\block_timeout\b", re.IGNORECASE)
 _BEGIN_TX_RE = re.compile(r"\bBEGIN\b", re.IGNORECASE)
 _CONCURRENTLY_RE = re.compile(r"\b(?:CREATE\s+(?:UNIQUE\s+)?INDEX|DROP\s+INDEX)\s+CONCURRENTLY\b", re.IGNORECASE)
-_NON_CONCURRENT_INDEX_RE = re.compile(
-    r"\b(?:CREATE\s+(?:UNIQUE\s+)?INDEX|DROP\s+INDEX)\b(?!\s+CONCURRENTLY\b)",
+_NON_CONCURRENT_CREATE_INDEX_RE = re.compile(
+    r"\bCREATE\s+(?:UNIQUE\s+)?INDEX\b(?!\s+CONCURRENTLY\b)[^;]*?\bON\s+(?:ONLY\s+)?([\w.\"]+)",
+    re.IGNORECASE | re.DOTALL,
+)
+_NON_CONCURRENT_DROP_INDEX_RE = re.compile(
+    r"\bDROP\s+INDEX\b(?!\s+CONCURRENTLY\b)",
     re.IGNORECASE,
 )
+_ALTER_TABLE_STMT_RE = re.compile(r"\bALTER\s+TABLE\b", re.IGNORECASE)
+_ALEMBIC_CREATE_TABLE_RE = re.compile(r"""op\.create_table\(\s*['"]([A-Za-z0-9_.]+)['"]""")
 _DESTRUCTIVE_RENAME_DROP_RE = re.compile(
     r"\bALTER\s+TABLE\b[^;]*?\b(RENAME\s+COLUMN|RENAME\s+TO|DROP\s+COLUMN)\b|\bDROP\s+TABLE\b",
     re.IGNORECASE | re.DOTALL,
@@ -102,6 +108,24 @@ def _strip_sql_comments(text: str) -> str:
     return re.sub(r"--[^\n]*", " ", without_block)
 
 
+def _normalize_table_ident(raw: str) -> str:
+    return raw.strip().strip('"').split(".")[-1].lower()
+
+
+def _created_tables_in_sql(clean_sql: str) -> set[str]:
+    return {_normalize_table_ident(match.group(1)) for match in _CREATE_TABLE_RE.finditer(clean_sql)}
+
+
+def _has_existing_table_nonconcurrent_index(clean_sql: str, created_tables: set[str]) -> bool:
+    if _NON_CONCURRENT_DROP_INDEX_RE.search(clean_sql):
+        return True
+    for match in _NON_CONCURRENT_CREATE_INDEX_RE.finditer(clean_sql):
+        target_table = _normalize_table_ident(match.group(1))
+        if target_table not in created_tables:
+            return True
+    return False
+
+
 def _check_pg_index_and_lock(
     rel_path: str,
     clean_sql: str,
@@ -110,8 +134,11 @@ def _check_pg_index_and_lock(
     signals: list[FileSignal] = []
     rules: set[str] = set()
     missing_lock = False
+    created_tables = _created_tables_in_sql(clean_sql)
+    has_nonconcurrent = _has_existing_table_nonconcurrent_index(clean_sql, created_tables)
+    touches_existing = bool(_ALTER_TABLE_STMT_RE.search(clean_sql) or has_nonconcurrent or _CONCURRENTLY_RE.search(clean_sql))
 
-    if _SQL_DDL_RE.search(clean_sql) and not _LOCK_TIMEOUT_RE.search(clean_sql):
+    if touches_existing and not _LOCK_TIMEOUT_RE.search(clean_sql):
         missing_lock = True
         rules.add("PG-01")
         signals.append(
@@ -120,12 +147,12 @@ def _check_pg_index_and_lock(
                 f"[PG-01] {PG_RULE_DESCRIPTIONS['PG-01']}", 1,
             )
         )
-    if _NON_CONCURRENT_INDEX_RE.search(clean_sql):
+    if has_nonconcurrent:
         rules.add("PG-02")
         signals.append(
             FileSignal(
                 rel_path, "sql-database", "DB_UNSAFE_DDL", "HIGH", line_count,
-                "[PG-02] 비동시 CREATE/DROP INDEX 탐지 (CONCURRENTLY 및 트랜잭션 외부 실행 필요)", 1,
+                "[PG-02] 기존 테이블 대상 비동시 CREATE/DROP INDEX 탐지 (CONCURRENTLY 및 트랜잭션 외부 실행 필요)", 1,
             )
         )
     elif _CONCURRENTLY_RE.search(clean_sql) and _BEGIN_TX_RE.search(clean_sql):
@@ -327,6 +354,21 @@ def _extract_alembic_upgrade_body(text: str) -> str:
     return text
 
 
+def _alembic_has_existing_table_nonconcurrent_index(upgrade_text: str) -> bool:
+    created_tables = {
+        _normalize_table_ident(match.group(1)) for match in _ALEMBIC_CREATE_TABLE_RE.finditer(upgrade_text)
+    }
+    for match in _ALEMBIC_INDEX_RE.finditer(upgrade_text):
+        call_text = match.group(0)
+        if "postgresql_concurrently=True" in call_text:
+            continue
+        table_match = _ALEMBIC_INDEX_TABLE_RE.search(call_text)
+        if table_match and _normalize_table_ident(table_match.group(1)) in created_tables:
+            continue
+        return True
+    return False
+
+
 def analyze_pg_alembic_file(
     rel_path: str,
     text: str,
@@ -335,8 +377,11 @@ def analyze_pg_alembic_file(
     """Analyze a PostgreSQL Alembic Python migration upgrade() body against PG-01..PG-06."""
     upgrade_text = _extract_alembic_upgrade_body(text)
     signals, rules = _check_alembic_alter_column(rel_path, upgrade_text, line_count)
-    has_ddl = any(tok in upgrade_text for tok in ("op.alter_column", "op.add_column", "op.create_index"))
-    if has_ddl and "lock_timeout" not in upgrade_text.lower():
+    has_nonconcurrent = _alembic_has_existing_table_nonconcurrent_index(upgrade_text)
+    touches_existing = any(
+        token in upgrade_text for token in ("op.alter_column", "op.add_column", "op.drop_column")
+    ) or has_nonconcurrent
+    if touches_existing and "lock_timeout" not in upgrade_text.lower():
         rules.add("PG-01")
         signals.append(
             FileSignal(
@@ -352,12 +397,13 @@ def analyze_pg_alembic_file(
                 "[PG-03] Alembic 파괴적 연산(drop_column/rename_table/drop_table) 탐지", 1,
             )
         )
-    if any("postgresql_concurrently=True" not in m.group(0) for m in _ALEMBIC_INDEX_RE.finditer(upgrade_text)):
+    if has_nonconcurrent:
         rules.add("PG-02")
         signals.append(
             FileSignal(
                 rel_path, "sql-database", "DB_UNSAFE_DDL", "HIGH", line_count,
-                "[PG-02] Alembic op.create_index/drop_index에 postgresql_concurrently=True 누락", 1,
+                "[PG-02] 기존 테이블 대상 Alembic op.create_index/drop_index에 postgresql_concurrently=True 누락",
+                1,
             )
         )
     if _ALEMBIC_CONSTRAINT_RE.search(upgrade_text) and "NOT VALID" not in upgrade_text.upper():

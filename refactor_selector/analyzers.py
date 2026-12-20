@@ -44,7 +44,6 @@ _CSS_IMPORTANT_RE = re.compile(r"!important\b", re.IGNORECASE)
 _BLAZOR_CODE_BLOCK_RE = re.compile(r"@code\s*\{")
 _BLAZOR_DIRECT_HTTP_RE = re.compile(r"@inject\s+HttpClient\b")
 _SWIFT_UNSAFE_RE = re.compile(r"(\bas!|\btry!|@unchecked\s+Sendable)")
-_FASTAPI_IMPORT_RE = re.compile(r"\b(?:from\s+fastapi\s+import|import\s+fastapi|APIRouter\b)")
 _FASTAPI_BLOCKING_RE = re.compile(r"\b(time\.sleep|requests\.(?:get|post|put|delete|patch))\s*\(")
 _SHELL_STRICT_RE = re.compile(r"^\s*set\s+-[a-zA-Z]*e", re.MULTILINE)
 _SHELL_BACKTICK_RE = re.compile(r"`[^`]+`")
@@ -183,6 +182,19 @@ def analyze_alembic_python_file(
     return analyze_pg_alembic_file(rel_path, text, line_count)
 
 
+def _imports_fastapi(tree: ast.Module) -> bool:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import) and any(
+            alias.name == "fastapi" or alias.name.startswith("fastapi.") for alias in node.names
+        ):
+            return True
+        if isinstance(node, ast.ImportFrom) and node.module and (
+            node.module == "fastapi" or node.module.startswith("fastapi.")
+        ):
+            return True
+    return False
+
+
 def analyze_python_file(rel_path: str, text: str, line_count: int) -> tuple[list[FileSignal], set[str]]:
     """Analyze Python AST plus FastAPI route patterns."""
     signals: list[FileSignal] = []
@@ -195,7 +207,13 @@ def analyze_python_file(rel_path: str, text: str, line_count: int) -> tuple[list
                 f"Python 파일 길이 {line_count}줄 (임계치 {_LONG_FILE_LINES}줄 초과)", line_count,
             )
         )
-    if _FASTAPI_IMPORT_RE.search(text):
+
+    try:
+        tree = ast.parse(text, filename=rel_path)
+    except SyntaxError:
+        return signals, frameworks
+
+    if _imports_fastapi(tree):
         frameworks.add("fastapi")
         if _FASTAPI_BLOCKING_RE.search(text) or line_count > 220:
             signals.append(
@@ -204,11 +222,6 @@ def analyze_python_file(rel_path: str, text: str, line_count: int) -> tuple[list
                     "FastAPI 라우트 모듈 비대화 또는 동기 블로킹 호출 탐지 (서비스 계층 분리 권장)", 1,
                 )
             )
-
-    try:
-        tree = ast.parse(text, filename=rel_path)
-    except SyntaxError:
-        return signals, frameworks
 
     unused_imports = _collect_unused_python_imports(tree, rel_path)
     if unused_imports:
@@ -345,6 +358,10 @@ def _analyze_blazor_and_swift_signals(
     return signals, frameworks
 
 
+def _is_gradle_build_script(rel_path: str) -> bool:
+    return rel_path.lower().endswith((".gradle.kts", ".gradle"))
+
+
 def analyze_brace_language(
     rel_path: str,
     lang: str,
@@ -354,7 +371,8 @@ def analyze_brace_language(
     """Analyze brace-delimited languages (C, C++, Java, Kotlin, JS, TS, C#/Blazor, Swift)."""
     signals: list[FileSignal] = []
     frameworks: set[str] = set()
-    if line_count > _LONG_FILE_LINES:
+    is_gradle = _is_gradle_build_script(rel_path)
+    if line_count > _LONG_FILE_LINES and not is_gradle:
         signals.append(
             FileSignal(
                 rel_path, lang, "LONG_FILE", "MEDIUM", line_count,
@@ -362,7 +380,7 @@ def analyze_brace_language(
             )
         )
     brace_depth = _max_brace_depth(text)
-    if brace_depth >= 6:
+    if brace_depth >= 6 and not is_gradle:
         signals.append(
             FileSignal(
                 rel_path, lang, "DEEP_NESTING", "MEDIUM", line_count,

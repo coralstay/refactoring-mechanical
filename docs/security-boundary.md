@@ -15,10 +15,11 @@ updated_date: '2026-12-20'
 <!-- [확인] tests/test_scanner_and_advisor.py 및 tests/test_cli_contract.py에서 *.bak 무시, 차단 전략 강행 거부, 2 MiB stdin 상한, ECMA-48 출력 살균을 검증한다. -->
 <!-- [한계] --advisor-cmd 및 --test-cmd로 사용자가 명시적으로 전달한 외부 실행 파일의 내부 동작은 호출자 책임이며 본 도구는 shell=False와 타임아웃 상한만 강제한다. -->
 
-## 1. 읽기 전용 실행 및 저장소 소유권 경계
+## 1. 세션 격리, 읽기 전용 진단 및 저장소 소유권 경계
 
-- **파일시스템 무변경**: `catalog`, `scan`, `select`, `advise`, `verify` 전 서브커맨드는 대상 저장소 파일이나 Git 상태를 일체 수정하지 않습니다.
-- **담당 에이전트 경계 준수**: 워크스페이스 `repos.tsv`에서 타 에이전트(`claude`)가 담당하는 저장소에 대해서는 읽기 전용 `scan`·`select` 진단과 초안 계획 제안만 수행하며 코드 수정은 담당 에이전트에 위임합니다.
+- **소스 무변경 및 세션 격리**: 본 도구는 대상 저장소의 소스 코드와 Git 이력을 일체 수정하지 않습니다. 기본 순서 강제 모드에서는 `<repo>/.refactor-selector/`(자체 `.gitignore`로 Git 추적 제외)에만 세션 원장(`session.json`)과 `SHA-256` 봉인 산출물을 기록하며, `--stateless` 또는 `--dry-run` 명시 시 파일시스템 기록 0건의 순수 읽기 전용으로 동작합니다.
+- **절차 순서 및 무결성 강제**: 0단계 `preflight --run-baseline` 통과 없이 1단계 `scan`으로 진행하거나 봉인된 `before.json`/`selection.json`을 임의 변조하거나 PostgreSQL `expand -> migrate -> contract` 릴리스 순서를 건너뛰면 종료 코드 `1`(`STEP_ORDER_VIOLATION`, `SESSION_ARTIFACT_TAMPERED`, `PG_RELEASE_ORDER_VIOLATION`)으로 즉시 차단합니다.
+- **담당 에이전트 경계 준수**: 워크스페이스 `repos.tsv`에서 타 에이전트(`claude`)가 담당하는 저장소에 대해서는 `--stateless` 읽기 전용 진단과 초안 계획 제안만 수행하며 코드 수정은 담당 에이전트에 위임합니다.
 
 ## 2. 파이프 전용 통신 (`AE-09`) 및 네트워크 비의존
 
@@ -27,7 +28,7 @@ updated_date: '2026-12-20'
 
 ## 3. 비신뢰 입력 · 출력 및 프로세스 격리
 
-- **격리 파일 차단**: `*.bak` 파일·디렉터리, 심볼릭 링크, `.git/`, `.opensource/`, `contents/`, `content_data/` 등 저작권·산출물 디렉터리는 스캐너에서 무조건 제외합니다.
+- **격리 파일 차단**: `*.bak` 파일·디렉터리, 심볼릭 링크, `.git/`, `.opensource/`, `.refactor-selector/`, `references/`, `official-docs/`, `oss-src/`, `ref/`, `contents/`, `content_data/` 등 외부 참조·저작권·산출물 디렉터리는 스캐너에서 무조건 제외합니다.
 - **대규모 언어 모델 출력 불신 원칙**: `advise` 단계는 외부 조언 JSON을 비신뢰 입력으로 간주해 스키마 검증(`schema_version == 1`), 미등록 전략 ID 차단, `BLOCKED_BY_PREREQUISITE` 전략 강행 차단을 결정론적으로 수행합니다.
 - **명령 인젝션 차단 (`CWE-78`)**: `--advisor-cmd`, `--baseline-cmd`, `--test-cmd` 및 `psql` 호출은 `shlex.split`과 `subprocess.run(..., shell=False, timeout=...)`으로만 실행하며 셸 메타문자 해석을 허용하지 않습니다.
 - **운영 PostgreSQL 접속 차단**: `verify --pg-dsn`은 기본적으로 로컬 호스트(`localhost`, `127.0.0.1`, `::1`, 유닉스 소켓)만 허용하며 비로컬 호스트는 `PG_NONLOCAL_DSN_BLOCKED`로 거부합니다(격리 스테이징 전용 `--pg-allow-nonlocal` 명시 시 예외).
