@@ -1,6 +1,21 @@
 {
-  "entries": [],
-  "facts_sha256": "8458794af53c36bc41898fc881fd87cf6a9e25980b01ed16cbac1aec7bb25a93",
+  "entries": [
+    {
+      "id": "gitleaks",
+      "parser": "gitleaks_json",
+      "raw_path": "docs/docsync/raw/gitleaks.json",
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+      "source": "collected"
+    },
+    {
+      "id": "unittest_suite",
+      "parser": "junit_file",
+      "raw_path": "docs/docsync/raw/unittest.junit.xml",
+      "sha256": "e14409feae0be4b60b3cfcadab1c828778d25701d7708b1debc08c11013503e8",
+      "source": "collected"
+    }
+  ],
+  "facts_sha256": "c9722753ea6b5a7b86bda028fec9ff2a4c705eb21c7222741275e5119fa71d33",
   "repository": "coralstay/refactoring-mechanical",
   "schema_version": 1
 }

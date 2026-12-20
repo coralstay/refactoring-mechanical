@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+  <testsuite name="tests.test_catalog_and_selector.TestCatalogAndSelector" tests="4" failures="0" errors="0" skipped="0">
+    <testcase classname="tests.test_catalog_and_selector.TestCatalogAndSelector" name="test_catalog_covers_all_thirteen_languages_and_twenty_seven_strategies" />
+    <testcase classname="tests.test_catalog_and_selector.TestCatalogAndSelector" name="test_established_tests_and_migrations_enable_db_table_refactoring_deterministically" />
+    <testcase classname="tests.test_catalog_and_selector.TestCatalogAndSelector" name="test_missing_tests_blocks_structural_and_destructive_db_strategies" />
+    <testcase classname="tests.test_catalog_and_selector.TestCatalogAndSelector" name="test_selector_ranking_scores_readiness_reconstruction_and_filters" />
+  </testsuite>
+  <testsuite name="tests.test_cli_contract.TestCliContract" tests="8" failures="0" errors="0" skipped="0">
+    <testcase classname="tests.test_cli_contract.TestCliContract" name="test_ae09_no_network_or_ipc_imports_in_package" />
+    <testcase classname="tests.test_cli_contract.TestCliContract" name="test_cli01_cli08_help_six_sections_and_no_banner" />
+    <testcase classname="tests.test_cli_contract.TestCliContract" name="test_cli02_version" />
+    <testcase classname="tests.test_cli_contract.TestCliContract" name="test_cli03_no_color_and_cli04_unknown_flag" />
+    <testcase classname="tests.test_cli_contract.TestCliContract" name="test_cli06_cli07_catalog_json_envelope_and_ndjson" />
+    <testcase classname="tests.test_cli_contract.TestCliContract" name="test_cli09_broken_pipe_clean_exit" />
+    <testcase classname="tests.test_cli_contract.TestCliContract" name="test_end_to_end_advise_cli_via_file" />
+    <testcase classname="tests.test_cli_contract.TestCliContract" name="test_scan_to_select_pipe_and_actionable_error_envelope" />
+  </testsuite>
+  <testsuite name="tests.test_mutation_and_fitness_gate.TestMutationAndFitnessGate" tests="2" failures="0" errors="0" skipped="0">
+    <testcase classname="tests.test_mutation_and_fitness_gate.TestMutationAndFitnessGate" name="test_architecture_fitness_strict_zero_violations" />
+    <testcase classname="tests.test_mutation_and_fitness_gate.TestMutationAndFitnessGate" name="test_mutation_audit_tooling_and_coverage_config_present" />
+  </testsuite>
+  <testsuite name="tests.test_pg_engine.TestPgEngine" tests="8" failures="0" errors="0" skipped="0">
+    <testcase classname="tests.test_pg_engine.TestPgEngine" name="test_alembic_downgrade_ignored_and_create_index_table_extracted" />
+    <testcase classname="tests.test_pg_engine.TestPgEngine" name="test_alembic_rules_detect_missing_timeout_drop_type_and_nonconcurrent_index" />
+    <testcase classname="tests.test_pg_engine.TestPgEngine" name="test_nonlocal_pg_dsn_blocked_by_default" />
+    <testcase classname="tests.test_pg_engine.TestPgEngine" name="test_pg01_through_pg10_all_detected" />
+    <testcase classname="tests.test_pg_engine.TestPgEngine" name="test_pg02_detects_concurrently_inside_transaction_and_safe_sql_has_zero_false_positives" />
+    <testcase classname="tests.test_pg_engine.TestPgEngine" name="test_pg_host_parsing_table_extraction_plan_and_verifier_errors" />
+    <testcase classname="tests.test_pg_engine.TestPgEngine" name="test_pg_plan_cli_generates_three_release_blueprint" />
+    <testcase classname="tests.test_pg_engine.TestPgEngine" name="test_relfilenode_rewrite_detection_and_dual_query_compat_with_mock_psql" />
+  </testsuite>
+  <testsuite name="tests.test_preflight.TestPreflight" tests="3" failures="0" errors="0" skipped="0">
+    <testcase classname="tests.test_preflight.TestPreflight" name="test_l0_unmeasured_fails_preflight_and_blocks_structural_work" />
+    <testcase classname="tests.test_preflight.TestPreflight" name="test_l1_minimal_with_many_thin_tests_still_blocks_high_risk_strategies" />
+    <testcase classname="tests.test_preflight.TestPreflight" name="test_l3_instrumented_passes_preflight_and_supports_baseline_run" />
+  </testsuite>
+  <testsuite name="tests.test_runtime_and_cli_edges.TestRuntimeAndCliEdges" tests="6" failures="0" errors="0" skipped="0">
+    <testcase classname="tests.test_runtime_and_cli_edges.TestRuntimeAndCliEdges" name="test_color_enabled_respects_no_color_and_tty" />
+    <testcase classname="tests.test_runtime_and_cli_edges.TestRuntimeAndCliEdges" name="test_inprocess_cli_main_text_ndjson_and_error_branches" />
+    <testcase classname="tests.test_runtime_and_cli_edges.TestRuntimeAndCliEdges" name="test_read_bounded_stdin_valid_overflow_and_invalid_utf8" />
+    <testcase classname="tests.test_runtime_and_cli_edges.TestRuntimeAndCliEdges" name="test_run_baseline_commands_error_and_timeout_paths" />
+    <testcase classname="tests.test_runtime_and_cli_edges.TestRuntimeAndCliEdges" name="test_safe_write_line_envelope_ndjson_and_errors" />
+    <testcase classname="tests.test_runtime_and_cli_edges.TestRuntimeAndCliEdges" name="test_sanitize_text_strips_csi_osc_and_controls" />
+  </testsuite>
+  <testsuite name="tests.test_scanner_and_advisor.TestScannerAndAdvisor" tests="5" failures="0" errors="0" skipped="0">
+    <testcase classname="tests.test_scanner_and_advisor.TestScannerAndAdvisor" name="test_advisor_blocks_hallucinated_and_prerequisite_blocked_strategies" />
+    <testcase classname="tests.test_scanner_and_advisor.TestScannerAndAdvisor" name="test_advisor_schema_rejected_entries_and_command_error_paths" />
+    <testcase classname="tests.test_scanner_and_advisor.TestScannerAndAdvisor" name="test_external_advisor_pipe_command_roundtrip" />
+    <testcase classname="tests.test_scanner_and_advisor.TestScannerAndAdvisor" name="test_git_hotspot_collection_in_real_git_repo" />
+    <testcase classname="tests.test_scanner_and_advisor.TestScannerAndAdvisor" name="test_polyglot_scan_detects_thirteen_languages_eight_frameworks_and_isolates_vendor" />
+  </testsuite>
+  <testsuite name="tests.test_session_workflow.TestSessionWorkflow" tests="5" failures="0" errors="0" skipped="0">
+    <testcase classname="tests.test_session_workflow.TestSessionWorkflow" name="test_five_real_world_dogfooding_fixes" />
+    <testcase classname="tests.test_session_workflow.TestSessionWorkflow" name="test_full_ordered_lifecycle_tamper_detection_and_reset" />
+    <testcase classname="tests.test_session_workflow.TestSessionWorkflow" name="test_out_of_order_commands_blocked_by_default" />
+    <testcase classname="tests.test_session_workflow.TestSessionWorkflow" name="test_pg_three_release_ordering_enforced" />
+    <testcase classname="tests.test_session_workflow.TestSessionWorkflow" name="test_session_unit_invariants_corrupted_missing_and_verify_cli_errors" />
+  </testsuite>
+  <testsuite name="tests.test_verifier.TestVerifier" tests="6" failures="0" errors="0" skipped="0">
+    <testcase classname="tests.test_verifier.TestVerifier" name="test_load_scan_snapshot_envelope_raw_and_error_paths" />
+    <testcase classname="tests.test_verifier.TestVerifier" name="test_verify_command_errors_missing_binary_and_timeout" />
+    <testcase classname="tests.test_verifier.TestVerifier" name="test_verify_fails_on_test_regression_or_new_high_risk_or_failed_cmd" />
+    <testcase classname="tests.test_verifier.TestVerifier" name="test_verify_multiple_test_commands_numbered_and_deduplicated" />
+    <testcase classname="tests.test_verifier.TestVerifier" name="test_verify_passes_when_db_risk_reduced_and_test_cmd_passes" />
+    <testcase classname="tests.test_verifier.TestVerifier" name="test_verify_zero_delta_passes_and_positive_low_signal_warns" />
+  </testsuite>
+</testsuites>
