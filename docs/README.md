@@ -30,6 +30,7 @@ updated_date: '2026-12-20'
 
 | 스키마 파일 | 대상 |
 | :--- | :--- |
+| [`schemas/refactor-preflight.v1.schema.json`](../schemas/refactor-preflight.v1.schema.json) | `preflight` 서브커맨드 0단계 측정·테스트 준비도 레코드 계약 |
 | [`schemas/refactor-scan.v1.schema.json`](../schemas/refactor-scan.v1.schema.json) | `scan` 서브커맨드 저장소 프로파일 레코드 계약 |
 | [`schemas/refactor-selection.v1.schema.json`](../schemas/refactor-selection.v1.schema.json) | `select` 서브커맨드 전략 판정 레코드 계약 |
 | [`schemas/refactor-advisor.v1.schema.json`](../schemas/refactor-advisor.v1.schema.json) | `advise` 서브커맨드 외부 대규모 언어 모델 JSON 응답 계약 |

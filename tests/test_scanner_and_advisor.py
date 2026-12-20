@@ -32,7 +32,9 @@ class TestScannerAndAdvisor(unittest.TestCase):
     def _create_polyglot_repo(self, root: Path, *, with_tests: bool = True) -> None:
         # 1. Python + FastAPI + Alembic
         (root / "pyproject.toml").write_text(
-            '[project]\ndependencies = ["fastapi", "sqlalchemy", "alembic"]\n',
+            '[project]\ndependencies = ["fastapi", "sqlalchemy", "alembic", "opentelemetry-api"]\n'
+            '[tool.ruff]\nline-length = 100\n'
+            '[tool.coverage.run]\nbranch = true\n',
             encoding="utf-8",
         )
         py_body = "\n".join(
@@ -153,6 +155,7 @@ class TestScannerAndAdvisor(unittest.TestCase):
             tdir.mkdir(parents=True)
             for idx in range(4):
                 (tdir / f"test_case_{idx}.py").write_text("def test_ok(): assert True\n", encoding="utf-8")
+            (tdir / "test_contract.py").write_text("def test_c(): assert True\n", encoding="utf-8")
 
     def test_polyglot_scan_detects_thirteen_languages_eight_frameworks_and_isolates_vendor(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

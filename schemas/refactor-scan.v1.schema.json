@@ -12,6 +12,7 @@
     "total_files",
     "total_lines",
     "test_safety",
+    "readiness",
     "git_hotspots",
     "signals",
     "database_signals"

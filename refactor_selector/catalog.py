@@ -233,6 +233,40 @@ STRATEGIES: tuple[StrategySpec, ...] = (
             "freeride/databases/docs/database-table-refactoring.md",
         ),
     ),
+    StrategySpec(
+        id="SAFE-04",
+        name="0단계 테스트 강도·커버리지·정적·실측 도구 선행 구축",
+        tier="safety-net",
+        languages=SUPPORTED_LANGUAGES,
+        requires_tests=False,
+        behavior_preservation="ADDITIVE_ONLY",
+        summary=(
+            "테스트 파일 개수만 있고 커버리지·변이·정적 린트·계약·성능 실측 도구가 부족한 "
+            "저장소(L0/L1)에 측정·검증 하네스를 먼저 구축해 행위 보존 판정력을 확보합니다."
+        ),
+        trigger_signals=("WEAK_MEASUREMENT_FOUNDATION", "MISSING_TEST_SAFETY"),
+        recommended_tools=(
+            "pytest-cov",
+            "vitest",
+            "mut-audit",
+            "arch-fitness",
+            "ruff",
+            "eslint",
+            "squawk",
+            "hyperfine",
+            "k6",
+            "docsync",
+        ),
+        verification_gates=(
+            "preflight 준비 등급 L2_VERIFIED 이상 달성",
+            "선언된 기준선 테스트·정적 검증 명령 종료 코드 0",
+        ),
+        references=(
+            "Unit Testing: Principles, Practices, and Patterns (ISBN 9791161755748)",
+            "Building Evolutionary Architectures / Fitness Functions",
+            "references/cli-standards/engineering-baselines-guide.md",
+        ),
+    ),
     # Tier 1: 100% Mechanical Hygiene
     StrategySpec(
         id="HYG-01",

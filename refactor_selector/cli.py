@@ -36,6 +36,7 @@ from refactor_selector.catalog import (
     list_strategies,
 )
 from refactor_selector.models import RepoScanResult, StrategyDecision
+from refactor_selector.preflight import DEFAULT_BASELINE_TIMEOUT, run_baseline_command
 from refactor_selector.runtime import (
     EXIT_FAIL,
     EXIT_OK,
@@ -70,6 +71,7 @@ Usage:
   {TOOL_NAME} <command> [options] [arguments...]
 
 Examples:
+  {TOOL_NAME} preflight /path/to/repo --json
   {TOOL_NAME} catalog --json
   {TOOL_NAME} scan /path/to/repo --json | {TOOL_NAME} select --from-stdin --json
   {TOOL_NAME} select /path/to/repo --emit-advisor-packet --json
@@ -77,7 +79,8 @@ Examples:
   {TOOL_NAME} verify --before before.json --after after.json --json
 
 Commands:
-  catalog       지원 언어 13종 · 프레임워크 8종 및 기계적 리팩토링 전략 카탈로그 26종 조회
+  preflight     0단계 테스트 계층·커버리지·변이·정적·실측 도구 준비도(L0~L3) 및 기준선 검증
+  catalog       지원 언어 13종 · 프레임워크 8종 및 기계적 리팩토링 전략 카탈로그 27종 조회
   scan          대상 저장소의 언어·프레임워크·테스트 안전망·Git 핫스팟·정적 및 DB DDL 신호 계측
   select        스캔 결과를 기반으로 기계적 리팩토링 전략 순위 및 안전망 차단 판정
   advise        외부 대규모 언어 모델(LLM) 파이프 조언(JSON)을 가드레일 검증 후 실행 계획 병합
@@ -121,6 +124,13 @@ def _add_common_output_options(parser: SanitizingArgumentParser) -> None:
 
 
 def _register_catalog_and_scan_parsers(subparsers: Any) -> None:
+    preflight_parser = subparsers.add_parser("preflight", add_help=True, prog=f"{TOOL_NAME} preflight")
+    preflight_parser.add_argument("target", nargs="?", default=".")
+    preflight_parser.add_argument("--run-baseline", action="store_true")
+    preflight_parser.add_argument("--baseline-cmd", default=None)
+    preflight_parser.add_argument("--timeout", type=int, default=DEFAULT_BASELINE_TIMEOUT)
+    _add_common_output_options(preflight_parser)
+
     catalog_parser = subparsers.add_parser("catalog", add_help=True, prog=f"{TOOL_NAME} catalog")
     catalog_parser.add_argument("--language", choices=SUPPORTED_LANGUAGES, default=None)
     catalog_parser.add_argument(
@@ -240,6 +250,88 @@ def _parse_paths_from_stdin(raw: str) -> list[str]:
     return paths
 
 
+def _render_preflight_text(
+    scan: RepoScanResult,
+    verdict: str,
+    baseline_result: dict[str, Any] | None,
+) -> None:
+    readiness = scan.readiness
+    safe_write_line(
+        f"[{TOOL_NAME} preflight] repo={scan.repo_name} grade={readiness.readiness_grade} "
+        f"score={readiness.score}/100 verdict={verdict}"
+    )
+    safe_write_line(f"  test_layers : {', '.join(readiness.test_layers) or 'none'}")
+    safe_write_line(f"  coverage    : {', '.join(readiness.coverage_tools) or 'none'}")
+    safe_write_line(f"  mutation    : {', '.join(readiness.mutation_tools) or 'none'}")
+    safe_write_line(f"  static_gates: {', '.join(readiness.static_gates) or 'none'}")
+    safe_write_line(f"  measurement : {', '.join(readiness.measurement_tools) or 'none'}")
+    for missing_item in readiness.missing_foundations:
+        safe_write_line(f"  - [MISSING] {missing_item}")
+    if readiness.suggested_baseline_commands:
+        safe_write_line(f"  baseline_cmd: {readiness.suggested_baseline_commands[0]}")
+    if baseline_result is not None:
+        safe_write_line(
+            f"  baseline_run: [{baseline_result['status']}] {baseline_result['command']} "
+            f"({baseline_result['detail']})"
+        )
+
+
+def _preflight_verdict(grade: str, baseline_result: dict[str, Any] | None) -> str:
+    if baseline_result is not None and baseline_result["status"] != "PASS":
+        return "FAIL"
+    if grade == "L0_UNMEASURED":
+        return "FAIL"
+    if grade == "L1_MINIMAL":
+        return "WARN"
+    return "PASS"
+
+
+def _handle_preflight(args: Any) -> int:
+    output_format = _resolve_format(args)
+    repo_dir = _ensure_repo_dir(args.target)
+    scan = scan_repository(repo_dir)
+    readiness = scan.readiness
+
+    baseline_result: dict[str, Any] | None = None
+    if args.run_baseline or args.baseline_cmd:
+        selected_command = args.baseline_cmd or (
+            readiness.suggested_baseline_commands[0] if readiness.suggested_baseline_commands else ""
+        )
+        if not selected_command:
+            raise CliRuntimeError(
+                "BASELINE_CMD_NOT_INFERRED",
+                "저장소에서 기준선 테스트 명령을 추론할 수 없습니다.",
+                "--baseline-cmd '<테스트 명령>' 옵션을 명시적으로 지정하십시오.",
+                target=str(repo_dir),
+                exit_code=EXIT_USAGE,
+            )
+        baseline_result = run_baseline_command(selected_command, repo_dir, timeout=args.timeout)
+
+    verdict = _preflight_verdict(readiness.readiness_grade, baseline_result)
+    record = {
+        "repo_path": scan.repo_path,
+        "repo_name": scan.repo_name,
+        "head_commit": scan.head_commit,
+        "test_safety": scan.test_safety.to_dict(),
+        "readiness": readiness.to_dict(),
+        "baseline_run": baseline_result,
+    }
+    summary = {
+        "repo_name": scan.repo_name,
+        "readiness_grade": readiness.readiness_grade,
+        "score": readiness.score,
+        "missing_count": len(readiness.missing_foundations),
+        "baseline_executed": baseline_result is not None,
+    }
+    if output_format == "json":
+        write_json_envelope("preflight", verdict, summary, [record])
+    elif output_format == "ndjson":
+        stream_ndjson_records("preflight", verdict, [record])
+    else:
+        _render_preflight_text(scan, verdict, baseline_result)
+    return EXIT_FAIL if (verdict == "FAIL" or (args.strict and verdict != "PASS")) else EXIT_OK
+
+
 def _handle_catalog(args: Any) -> int:
     output_format = _resolve_format(args)
     specs = list_strategies(language=args.language, tier=args.tier)
@@ -281,7 +373,8 @@ def _render_scan_text(scans: list[RepoScanResult]) -> None:
         safe_write_line(
             f"[{TOOL_NAME} scan] repo={scan.repo_name} files={scan.total_files} "
             f"lines={scan.total_lines} tests={scan.test_safety.safety_level}"
-            f"({scan.test_safety.test_file_count}) signals={len(scan.signals)}"
+            f"({scan.test_safety.test_file_count}) readiness={scan.readiness.readiness_grade}"
+            f"({scan.readiness.score}) signals={len(scan.signals)}"
         )
         safe_write_line(f"  languages : {lang_desc}")
         if scan.detected_frameworks:
@@ -373,6 +466,7 @@ def _render_decisions_text(
     blocked_count = sum(1 for item in visible if item.eligibility == "BLOCKED_BY_PREREQUISITE")
     safe_write_line(
         f"[{TOOL_NAME} select] repo={scan.repo_name} tests={scan.test_safety.safety_level} "
+        f"readiness={scan.readiness.readiness_grade}({scan.readiness.score}) "
         f"recommended={recommended_count} blocked={blocked_count}"
     )
     for decision in visible:
@@ -400,6 +494,8 @@ def _summarize_decisions(
         "repo_name": scan.repo_name,
         "head_commit": scan.head_commit,
         "test_safety": scan.test_safety.safety_level,
+        "readiness_grade": scan.readiness.readiness_grade,
+        "readiness_score": scan.readiness.score,
         "recommended": recommended_count,
         "blocked": blocked_count,
         "total_evaluated": len(decisions),
@@ -536,6 +632,7 @@ def _dispatch_command(args: Any) -> int:
         safe_write_line(f"{TOOL_NAME} {__version__}", flush=True)
         return EXIT_OK
     handlers = {
+        "preflight": _handle_preflight,
         "catalog": _handle_catalog,
         "scan": _handle_scan,
         "select": _handle_select,

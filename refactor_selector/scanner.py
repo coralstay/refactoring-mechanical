@@ -42,6 +42,7 @@ from refactor_selector.models import (
     RepoScanResult,
     TestSafety,
 )
+from refactor_selector.preflight import assess_readiness, is_readiness_config_file
 
 EXCLUDED_DIRS: frozenset[str] = frozenset(
     {
@@ -172,6 +173,7 @@ class _ScanAccumulator:
     lang_lines: Counter[str] = field(default_factory=Counter)
     file_languages: dict[str, str] = field(default_factory=dict)
     detected_frameworks: set[str] = field(default_factory=set)
+    readiness_configs: dict[str, str] = field(default_factory=dict)
     test_files: list[str] = field(default_factory=list)
     signals: list[FileSignal] = field(default_factory=list)
     sql_file_count: int = 0
@@ -375,18 +377,24 @@ def _read_bounded_file(full_path: Path) -> str | None:
         return None
 
 
-def _scan_single_file(root: Path, full_path: Path, state: _ScanAccumulator) -> None:
-    if full_path.is_symlink():
-        return
-    rel_path = full_path.relative_to(root).as_posix()
+def _capture_metadata_file(full_path: Path, rel_path: str, text: str, state: _ScanAccumulator) -> None:
     name_lower = full_path.name.lower()
     if full_path.name in _MIGRATION_CONFIG_FILES:
         state.has_migration_tool = True
+    if name_lower in _MANIFEST_NAMES or name_lower.endswith(".csproj"):
+        state.detected_frameworks.update(detect_frameworks_from_manifest(full_path.name, rel_path, text))
+    if is_readiness_config_file(rel_path):
+        state.readiness_configs[rel_path] = text[:32768]
+
+
+def _scan_single_file(root: Path, full_path: Path, state: _ScanAccumulator) -> None:
+    if full_path.is_symlink():
+        return
     text = _read_bounded_file(full_path)
     if text is None:
         return
-    if name_lower in _MANIFEST_NAMES or name_lower.endswith(".csproj"):
-        state.detected_frameworks.update(detect_frameworks_from_manifest(full_path.name, rel_path, text))
+    rel_path = full_path.relative_to(root).as_posix()
+    _capture_metadata_file(full_path, rel_path, text, state)
 
     lang = _classify_language(rel_path, text[:512])
     if lang is None:
@@ -418,6 +426,27 @@ def _walk_repository_files(root: Path, state: _ScanAccumulator) -> None:
                 _scan_single_file(root, Path(current_dir) / filename, state)
 
 
+def _build_database_signals(state: _ScanAccumulator) -> DatabaseSignals:
+    if state.sql_file_count > 0 and not state.has_migration_tool:
+        state.signals.append(
+            FileSignal(
+                ".", "sql-database", "DB_NO_MIGRATION_TOOL", "HIGH", 0,
+                f"SQL 파일 {state.sql_file_count}개 탐지되었으나 마이그레이션 버전 관리 구조가 없음",
+                state.sql_file_count,
+            )
+        )
+    return DatabaseSignals(
+        sql_file_count=state.sql_file_count,
+        migration_file_count=state.migration_file_count,
+        has_migration_tool=state.has_migration_tool,
+        detected_engines=tuple(sorted(state.detected_engines)),
+        unsafe_ddl_patterns=tuple(sorted(state.unsafe_ddl_patterns)),
+        unsafe_ddl_files=tuple(sorted(state.unsafe_ddl_files)),
+        missing_lock_timeout_files=tuple(sorted(state.missing_lock_timeout_files)),
+        antipattern_files=tuple(sorted(state.antipattern_files)),
+    )
+
+
 def _finalize_scan_result(root: Path, state: _ScanAccumulator) -> RepoScanResult:
     languages = tuple(
         LanguageProfile(
@@ -439,24 +468,23 @@ def _finalize_scan_result(root: Path, state: _ScanAccumulator) -> RepoScanResult
         safety_level=safety_level,
     )
     is_git_repo, head_commit, git_hotspots = _collect_git_hotspots(root, state.file_languages)
-    if state.sql_file_count > 0 and not state.has_migration_tool:
+    database_signals = _build_database_signals(state)
+    readiness = assess_readiness(
+        root, state.test_files, state.readiness_configs, has_migration_tool=state.has_migration_tool
+    )
+    if readiness.readiness_grade in ("L0_UNMEASURED", "L1_MINIMAL"):
         state.signals.append(
             FileSignal(
-                ".", "sql-database", "DB_NO_MIGRATION_TOOL", "HIGH", 0,
-                f"SQL 파일 {state.sql_file_count}개 탐지되었으나 마이그레이션 버전 관리 구조가 없음",
-                state.sql_file_count,
+                ".",
+                languages[0].language_id if languages else "python",
+                "WEAK_MEASUREMENT_FOUNDATION",
+                "HIGH" if readiness.readiness_grade == "L0_UNMEASURED" else "MEDIUM",
+                0,
+                f"0단계 측정·테스트 준비 등급 {readiness.readiness_grade} "
+                f"(점수 {readiness.score}/100, 누락: {', '.join(readiness.missing_foundations[:3])})",
+                readiness.score,
             )
         )
-    database_signals = DatabaseSignals(
-        sql_file_count=state.sql_file_count,
-        migration_file_count=state.migration_file_count,
-        has_migration_tool=state.has_migration_tool,
-        detected_engines=tuple(sorted(state.detected_engines)),
-        unsafe_ddl_patterns=tuple(sorted(state.unsafe_ddl_patterns)),
-        unsafe_ddl_files=tuple(sorted(state.unsafe_ddl_files)),
-        missing_lock_timeout_files=tuple(sorted(state.missing_lock_timeout_files)),
-        antipattern_files=tuple(sorted(state.antipattern_files)),
-    )
     return RepoScanResult(
         repo_path=str(root),
         repo_name=root.name,
@@ -471,6 +499,7 @@ def _finalize_scan_result(root: Path, state: _ScanAccumulator) -> RepoScanResult
         signals=tuple(sorted(state.signals, key=lambda sig: (sig.path, sig.signal_id, sig.detail))),
         database_signals=database_signals,
         available_tools=tuple(sorted(tool for tool in TOOL_PROBES if shutil.which(tool))),
+        readiness=readiness,
     )
 
 

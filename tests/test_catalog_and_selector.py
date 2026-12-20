@@ -31,6 +31,7 @@ from refactor_selector.models import (
     FileSignal,
     GitHotspot,
     LanguageProfile,
+    MeasurementReadiness,
     RepoScanResult,
     TestSafety,
 )
@@ -38,10 +39,10 @@ from refactor_selector.selector import build_advisor_packet, select_strategies
 
 
 class TestCatalogAndSelector(unittest.TestCase):
-    def test_catalog_covers_all_thirteen_languages_and_twenty_six_strategies(self) -> None:
+    def test_catalog_covers_all_thirteen_languages_and_twenty_seven_strategies(self) -> None:
         self.assertEqual(len(SUPPORTED_LANGUAGES), 13)
         self.assertEqual(len(SUPPORTED_FRAMEWORKS), 8)
-        self.assertEqual(len(STRATEGIES), 26)
+        self.assertEqual(len(STRATEGIES), 27)
         mapping = strategy_map()
         self.assertEqual(len(mapping), len(STRATEGIES))
 
@@ -100,7 +101,7 @@ class TestCatalogAndSelector(unittest.TestCase):
         self.assertIn("SAFE-01", by_id["STR-01"].prerequisites)
         self.assertEqual(by_id["STR-02"].eligibility, "BLOCKED_BY_PREREQUISITE")
         self.assertEqual(by_id["DB-02"].eligibility, "BLOCKED_BY_PREREQUISITE")
-        self.assertEqual(by_id["DB-02"].prerequisites, ("SAFE-01", "SAFE-03"))
+        self.assertEqual(by_id["DB-02"].prerequisites, ("SAFE-01", "SAFE-03", "SAFE-04"))
 
         packet = build_advisor_packet(scan, decisions)
         self.assertIn("SAFE-01", packet["allowed_strategy_ids"])
@@ -172,6 +173,17 @@ class TestCatalogAndSelector(unittest.TestCase):
                 antipattern_files=("migrations/V2__rename.sql",),
             ),
             available_tools=("sqlfluff",),
+            readiness=MeasurementReadiness(
+                readiness_grade="L2_VERIFIED",
+                score=65,
+                test_layers=("unit", "integration-slice"),
+                coverage_tools=("pytest-cov",),
+                mutation_tools=(),
+                static_gates=("sqlfluff",),
+                measurement_tools=("db-migration-versioning",),
+                missing_foundations=(),
+                suggested_baseline_commands=("pytest",),
+            ),
         )
 
         first = select_strategies(scan)

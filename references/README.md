@@ -1,6 +1,6 @@
 ---
 title: refactor-selector-references
-description: 워크스페이스 명령줄 인터페이스(CLI) 규칙 정본 10종 미러 및 doctree 다언어·데이터베이스 테이블 리팩토링 출처 색인
+description: 워크스페이스 명령줄 인터페이스(CLI) 규칙 정본 12종 미러 및 독트리·배포 서비스 다언어·데이터베이스 테이블 리팩토링 출처 색인
 authors: [coralstay, ai-antigravity]
 license: AGPL-3.0-only
 status: draft
@@ -11,17 +11,19 @@ updated_date: '2026-12-20'
 # 참고 규격 및 정본 출처 (`references/`)
 
 <!-- [왜] 신규 명령줄 인터페이스 도구(refactor-selector)가 워크스페이스 CLI 계약(CLI-01~CLI-09, AE-01~AE-09)과 독트리(freeride) 기반 다언어·데이터베이스 테이블 리팩토링 근거를 자립적으로 참조하고 검증할 수 있어야 한다. -->
-<!-- [동작] engineering-baselines 및 bin 저장소의 기존 CLI 규칙 정본 10종을 본 디렉터리 하위에 원형 보존하고, freeride(doctree)에서 확인한 리팩토링 대상 9개 언어군과 신규 데이터베이스 테이블 리팩토링 정본의 매핑을 색인한다. -->
-<!-- [확인] references/ 하위 10개 파일 존재 여부, cli-audit --strict, source-header lint --strict, docsync check --strict 실행으로 정합성을 검증한다. -->
+<!-- [동작] engineering-baselines 및 bin 저장소의 기존 CLI 규칙·평가 루브릭·품질 게이트 정본 12종을 본 디렉터리 하위에 원형 보존하고, freeride(doctree) 및 실전 서비스 13개 언어군과 신규 데이터베이스 테이블 리팩토링 정본의 매핑을 색인한다. -->
+<!-- [확인] references/ 하위 12개 정본 파일 존재 여부, cli-audit --strict, source-header lint --strict, docsync check --strict 실행으로 정합성을 검증한다. -->
 <!-- [한계] references/ 하위 CLI 규칙 파일은 engineering-baselines 및 bin 정본의 스냅샷 미러이므로 원본 규격 개정 시 재동기화가 필요하며, 저작권 원서 PDF 본문은 수록하지 않는다. -->
 
-## 1. 워크스페이스 명령줄 인터페이스 규칙 정본 미러 (10종)
+## 1. 워크스페이스 명령줄 인터페이스 규칙 정본 미러 (12종)
 
 | 구분 | 로컬 미러 경로 | 원본 정본 저장소 | 핵심 규격 |
 | :--- | :--- | :--- | :--- |
 | **표준 10선 기준서** | [`cli-standards/01-canonical-cli-standards.md`](cli-standards/01-canonical-cli-standards.md) | `coralstay/engineering-baselines` | POSIX.1-2024 §12.2 · GNU · `clig.dev` · 12-Factor · XDG · `NO_COLOR` · `sysexits(3)` · RFC 2119 · SemVer |
 | **에이전트 친화 규격** | [`cli-standards/02-agent-ergonomic-cli-spec.md`](cli-standards/02-agent-ergonomic-cli-spec.md) | `coralstay/engineering-baselines` | `AE-01`~`AE-09` (JSON 봉투, 비대화형, 2단계 `dry-run`, 결정론 정렬, 파이프 전용 통신) |
 | **통합 도움말·입출력 규격** | [`cli-standards/03-unified-help-and-io-spec.md`](cli-standards/03-unified-help-and-io-spec.md) | `coralstay/engineering-baselines` | 표준 6절 도움말(`CLI-08`), 공통 동사/옵션, `JSON Schema 2020-12`(`CLI-07`), `SIGPIPE 141`(`CLI-09`) |
+| **평가 루브릭 (6대 축)** | [`cli-standards/experiment-rubric.md`](cli-standards/experiment-rubric.md) | `coralstay/engineering-baselines` | 정확성·규범 준수율·안전 게이트·결정론·효율성·마찰 비용 6축 평가 기준 |
+| **품질 게이트 운영 가이드** | [`cli-standards/engineering-baselines-guide.md`](cli-standards/engineering-baselines-guide.md) | `coralstay/engineering-baselines` | `cli-audit` · `cli-catalog` · `cli-matrix` · `arch-fitness`(`FF-01`~`FF-08`) · `mut-audit` 기준서 |
 | **JSON 봉투 스키마** | [`schemas/cli-envelope.v1.schema.json`](schemas/cli-envelope.v1.schema.json) | `coralstay/engineering-baselines` | `--json` / `--format json` 6키 최상위 봉투 계약 |
 | **NDJSON 스트림 스키마** | [`schemas/cli-ndjson-record.v1.schema.json`](schemas/cli-ndjson-record.v1.schema.json) | `coralstay/engineering-baselines` | `--format ndjson` 레코드 단위 스트리밍 계약 |
 | **오류 봉투 스키마** | [`schemas/cli-error.v1.schema.json`](schemas/cli-error.v1.schema.json) | `coralstay/engineering-baselines` | `AE-04` 복구 명령(`fix`) 포함 구조화 오류 계약 |
@@ -29,6 +31,8 @@ updated_date: '2026-12-20'
 | **턴 스냅샷 스키마** | [`schemas/cli-turn-snapshot.v1.schema.json`](schemas/cli-turn-snapshot.v1.schema.json) | `coralstay/engineering-baselines` | `cli-matrix` 매 턴 실행 계측 계약 |
 | **계약 점검 체크리스트** | [`templates/cli-contract-checklist-template.md`](templates/cli-contract-checklist-template.md) | `coralstay/engineering-baselines` | 신규 명령줄 도구 배포·`~/githubs/bin` 등록 전 점검표 |
 | **전역 허브 보안 경계** | [`workspace/bin-security-boundary.md`](workspace/bin-security-boundary.md) | `coralstay/bin` | 단일 허브 불변식(`R1`·`R2`), OS 명령 충돌 차단, 도메인 분리 |
+
+- **외부 원문 표준 스냅샷 아카이브 (별도 보관)**: POSIX.1-2024, GNU CLI, `clig.dev`, `NO_COLOR`, XDG 원문 HTML 5종은 공개 저장소 HTML 스캔 오염 방지를 위해 중복 복제하지 않고 `freeride/references/drive-staging/03-cli-posix-standards/` 및 `01-canonical-cli-standards.md` 공식 URL로 참조합니다.
 
 ## 2. 독트리(`freeride`) 및 실전 배포 서비스 기반 1차 지원 13개 언어군 · 8개 프레임워크
 

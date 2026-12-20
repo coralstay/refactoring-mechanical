@@ -128,6 +128,48 @@ class DatabaseSignals:
 
 
 @dataclass(frozen=True)
+class MeasurementReadiness:
+    """Zero-step test strength, static gate, and empirical measurement readiness."""
+
+    readiness_grade: str
+    score: int
+    test_layers: tuple[str, ...]
+    coverage_tools: tuple[str, ...]
+    mutation_tools: tuple[str, ...]
+    static_gates: tuple[str, ...]
+    measurement_tools: tuple[str, ...]
+    missing_foundations: tuple[str, ...]
+    suggested_baseline_commands: tuple[str, ...]
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize to deterministic dictionary."""
+        return {
+            "readiness_grade": self.readiness_grade,
+            "score": self.score,
+            "test_layers": list(self.test_layers),
+            "coverage_tools": list(self.coverage_tools),
+            "mutation_tools": list(self.mutation_tools),
+            "static_gates": list(self.static_gates),
+            "measurement_tools": list(self.measurement_tools),
+            "missing_foundations": list(self.missing_foundations),
+            "suggested_baseline_commands": list(self.suggested_baseline_commands),
+        }
+
+
+DEFAULT_UNMEASURED_READINESS = MeasurementReadiness(
+    readiness_grade="L0_UNMEASURED",
+    score=0,
+    test_layers=(),
+    coverage_tools=(),
+    mutation_tools=(),
+    static_gates=(),
+    measurement_tools=(),
+    missing_foundations=("테스트·커버리지·정적·실측 기반 미계측",),
+    suggested_baseline_commands=(),
+)
+
+
+@dataclass(frozen=True)
 class RepoScanResult:
     """Complete deterministic repository scan ledger."""
 
@@ -144,6 +186,7 @@ class RepoScanResult:
     signals: tuple[FileSignal, ...]
     database_signals: DatabaseSignals
     available_tools: tuple[str, ...]
+    readiness: MeasurementReadiness = DEFAULT_UNMEASURED_READINESS
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to deterministic dictionary."""
@@ -157,6 +200,7 @@ class RepoScanResult:
             "total_files": self.total_files,
             "total_lines": self.total_lines,
             "test_safety": self.test_safety.to_dict(),
+            "readiness": self.readiness.to_dict(),
             "git_hotspots": [item.to_dict() for item in self.git_hotspots],
             "signals": [item.to_dict() for item in self.signals],
             "database_signals": self.database_signals.to_dict(),

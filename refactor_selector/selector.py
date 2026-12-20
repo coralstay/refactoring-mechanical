@@ -21,10 +21,12 @@ from typing import Any
 
 from refactor_selector.catalog import STRATEGIES
 from refactor_selector.models import (
+    DEFAULT_UNMEASURED_READINESS,
     DatabaseSignals,
     FileSignal,
     GitHotspot,
     LanguageProfile,
+    MeasurementReadiness,
     RepoScanResult,
     StrategyDecision,
     StrategySpec,
@@ -37,6 +39,21 @@ _TIER_BASE_SCORE: dict[str, int] = {
     "hygiene": 64,
     "structural": 58,
 }
+
+_HIGH_RISK_STRATEGY_IDS: frozenset[str] = frozenset(
+    {
+        "STR-03",
+        "STR-05",
+        "STR-06",
+        "STR-11",
+        "STR-13",
+        "STR-14",
+        "STR-15",
+        "STR-16",
+        "DB-02",
+        "DB-03",
+    }
+)
 
 
 def _str_tuple(raw: Any) -> tuple[str, ...]:
@@ -53,6 +70,34 @@ def _database_signals_from_dict(db_raw: Mapping[str, Any]) -> DatabaseSignals:
         unsafe_ddl_files=_str_tuple(db_raw.get("unsafe_ddl_files")),
         missing_lock_timeout_files=_str_tuple(db_raw.get("missing_lock_timeout_files")),
         antipattern_files=_str_tuple(db_raw.get("antipattern_files")),
+    )
+
+
+def _readiness_from_dict(raw: Any, test_safety: TestSafety) -> MeasurementReadiness:
+    if not isinstance(raw, Mapping):
+        if test_safety.safety_level == "ESTABLISHED":
+            return MeasurementReadiness(
+                readiness_grade="L2_VERIFIED",
+                score=55,
+                test_layers=("unit",),
+                coverage_tools=(),
+                mutation_tools=(),
+                static_gates=(),
+                measurement_tools=(),
+                missing_foundations=(),
+                suggested_baseline_commands=(),
+            )
+        return DEFAULT_UNMEASURED_READINESS
+    return MeasurementReadiness(
+        readiness_grade=str(raw.get("readiness_grade", "L0_UNMEASURED")),
+        score=int(raw.get("score", 0)),
+        test_layers=_str_tuple(raw.get("test_layers")),
+        coverage_tools=_str_tuple(raw.get("coverage_tools")),
+        mutation_tools=_str_tuple(raw.get("mutation_tools")),
+        static_gates=_str_tuple(raw.get("static_gates")),
+        measurement_tools=_str_tuple(raw.get("measurement_tools")),
+        missing_foundations=_str_tuple(raw.get("missing_foundations")),
+        suggested_baseline_commands=_str_tuple(raw.get("suggested_baseline_commands")),
     )
 
 
@@ -108,6 +153,7 @@ def scan_result_from_dict(data: Mapping[str, Any]) -> RepoScanResult:
         signals=signals,
         database_signals=_database_signals_from_dict(data.get("database_signals", {})),
         available_tools=_str_tuple(data.get("available_tools")),
+        readiness=_readiness_from_dict(data.get("readiness"), test_safety),
     )
 
 
@@ -141,6 +187,26 @@ def _append_hotspot_evidence(
     targets.update(item.path for item in hot_for_lang[:5])
 
 
+def _append_readiness_and_sql_evidence(
+    triggers: set[str],
+    scan: RepoScanResult,
+    evidence: list[str],
+    targets: set[str],
+) -> None:
+    if "SQL_FILE_PRESENT" in triggers and scan.database_signals.sql_file_count > 0:
+        evidence.append(f"SQL/스키마 파일 {scan.database_signals.sql_file_count}개 탐지")
+        targets.update(scan.database_signals.antipattern_files[:5])
+        targets.update(scan.database_signals.unsafe_ddl_files[:5])
+    if "WEAK_MEASUREMENT_FOUNDATION" in triggers and scan.readiness.readiness_grade in (
+        "L0_UNMEASURED",
+        "L1_MINIMAL",
+    ):
+        evidence.append(
+            f"0단계 측정·테스트 준비 등급 {scan.readiness.readiness_grade} "
+            f"(점수 {scan.readiness.score}/100)"
+        )
+
+
 def _collect_synthetic_evidence(
     spec: StrategySpec,
     scan: RepoScanResult,
@@ -161,11 +227,7 @@ def _collect_synthetic_evidence(
         )
         targets.update(_sample_targets_for_languages(scan, relevant_langs))
 
-    if "SQL_FILE_PRESENT" in triggers and scan.database_signals.sql_file_count > 0:
-        evidence.append(f"SQL/스키마 파일 {scan.database_signals.sql_file_count}개 탐지")
-        targets.update(scan.database_signals.antipattern_files[:5])
-        targets.update(scan.database_signals.unsafe_ddl_files[:5])
-
+    _append_readiness_and_sql_evidence(triggers, scan, evidence, targets)
     if "HIGH_CHURN_HOTSPOT" in triggers:
         _append_hotspot_evidence(scan, relevant_langs, evidence, targets)
     return evidence, targets
@@ -220,6 +282,20 @@ def _safety_skip_reason(spec: StrategySpec, scan: RepoScanResult) -> str | None:
         return "테스트 안전망이 존재하므로 최소 침습 이음새 선행 단계 생략"
     if spec.id == "SAFE-03" and scan.database_signals.has_migration_tool:
         return "마이그레이션 버전 관리 구조가 이미 탐지됨"
+    if spec.id == "SAFE-04" and scan.readiness.readiness_grade in ("L2_VERIFIED", "L3_INSTRUMENTED"):
+        return f"0단계 측정·테스트 준비 등급 {scan.readiness.readiness_grade} 충족"
+    return None
+
+
+def _safety_override_score(spec: StrategySpec, scan: RepoScanResult) -> int | None:
+    if spec.id == "SAFE-01" and not scan.test_safety.has_tests:
+        return 98
+    if spec.id == "SAFE-04" and scan.readiness.readiness_grade == "L0_UNMEASURED":
+        return 97
+    if spec.id == "SAFE-03" and not scan.database_signals.has_migration_tool:
+        return 96
+    if spec.id == "SAFE-04" and scan.readiness.readiness_grade == "L1_MINIMAL":
+        return 93
     return None
 
 
@@ -230,10 +306,9 @@ def _compute_priority_score(
     targets: list[str],
     hotspot_paths: set[str],
 ) -> int:
-    if spec.id == "SAFE-01" and not scan.test_safety.has_tests:
-        return 98
-    if spec.id == "SAFE-03" and not scan.database_signals.has_migration_tool:
-        return 96
+    override = _safety_override_score(spec, scan)
+    if override is not None:
+        return override
     score = _TIER_BASE_SCORE.get(spec.tier, 50) + min(18, len(matched_signals) * 5)
     if any(sig.severity == "HIGH" for sig in matched_signals):
         score += 12
@@ -242,6 +317,20 @@ def _compute_priority_score(
     if spec.id == "DB-01" and scan.database_signals.unsafe_ddl_files:
         score = max(score, 92)
     return max(1, min(100, score))
+
+
+def _collect_prerequisites(spec: StrategySpec, scan: RepoScanResult) -> tuple[str, ...]:
+    prerequisites: list[str] = []
+    if spec.requires_tests and not scan.test_safety.has_tests:
+        prerequisites.append("SAFE-01")
+    if spec.id in ("DB-02", "DB-03") and not scan.database_signals.has_migration_tool:
+        prerequisites.append("SAFE-03")
+    grade = scan.readiness.readiness_grade
+    if grade == "L0_UNMEASURED" and spec.requires_tests:
+        prerequisites.append("SAFE-04")
+    elif grade == "L1_MINIMAL" and spec.id in _HIGH_RISK_STRATEGY_IDS:
+        prerequisites.append("SAFE-04")
+    return tuple(dict.fromkeys(prerequisites))
 
 
 def _precondition_skip_reason(spec: StrategySpec, scan: RepoScanResult) -> str | None:
@@ -276,12 +365,7 @@ def _evaluate_single_strategy(
     if not matched_sigs and not evidence:
         return _not_applicable(spec, relevant_langs, "해당 전략을 유발하는 정적·구조 신호 미탐지")
 
-    prerequisites: list[str] = []
-    if spec.requires_tests and not scan.test_safety.has_tests:
-        prerequisites.append("SAFE-01")
-    if spec.id in ("DB-02", "DB-03") and not scan.database_signals.has_migration_tool:
-        prerequisites.append("SAFE-03")
-
+    prerequisites = _collect_prerequisites(spec, scan)
     eligibility = "BLOCKED_BY_PREREQUISITE" if prerequisites else "RECOMMENDED"
     score = _compute_priority_score(spec, scan, matched_sigs, targets, hotspot_paths)
     if prerequisites:
@@ -294,7 +378,7 @@ def _evaluate_single_strategy(
         languages=relevant_langs,
         eligibility=eligibility,
         priority_score=score,
-        prerequisites=tuple(prerequisites),
+        prerequisites=prerequisites,
         recommended_tools=spec.recommended_tools,
         verification_gates=spec.verification_gates,
         target_files=tuple(targets),
@@ -339,6 +423,7 @@ def build_advisor_packet(
         "languages": [profile.to_dict() for profile in scan.languages],
         "detected_frameworks": list(scan.detected_frameworks),
         "test_safety": scan.test_safety.to_dict(),
+        "readiness": scan.readiness.to_dict(),
         "database_summary": scan.database_signals.to_dict(),
         "available_tools": list(scan.available_tools),
         "allowed_strategy_ids": [item.id for item in recommended],

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coralstay.dev/schemas/refactor-preflight.v1.schema.json",
+  "title": "Refactor Selector Zero-Step Preflight Readiness Record (v1)",
+  "description": "Zero-step 5-axis test strength, static gate, and empirical measurement readiness record.",
+  "type": "object",
+  "required": [
+    "repo_path",
+    "repo_name",
+    "test_safety",
+    "readiness"
+  ],
+  "properties": {
+    "repo_path": { "type": "string", "minLength": 1 },
+    "repo_name": { "type": "string", "minLength": 1 },
+    "head_commit": { "type": "string" },
+    "test_safety": { "type": "object" },
+    "readiness": {
+      "type": "object",
+      "required": [
+        "readiness_grade",
+        "score",
+        "test_layers",
+        "coverage_tools",
+        "mutation_tools",
+        "static_gates",
+        "measurement_tools",
+        "missing_foundations"
+      ],
+      "properties": {
+        "readiness_grade": {
+          "type": "string",
+          "enum": ["L0_UNMEASURED", "L1_MINIMAL", "L2_VERIFIED", "L3_INSTRUMENTED"]
+        },
+        "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "test_layers": { "type": "array", "items": { "type": "string" } },
+        "coverage_tools": { "type": "array", "items": { "type": "string" } },
+        "mutation_tools": { "type": "array", "items": { "type": "string" } },
+        "static_gates": { "type": "array", "items": { "type": "string" } },
+        "measurement_tools": { "type": "array", "items": { "type": "string" } },
+        "missing_foundations": { "type": "array", "items": { "type": "string" } },
+        "suggested_baseline_commands": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "baseline_run": { "type": ["object", "null"] }
+  },
+  "additionalProperties": true
+}
