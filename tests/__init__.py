@@ -1,6 +1,6 @@
 # ---
-# title: mechanical-refactor-tests-pkg
-# description: mechanical-refactor 단위·계약·가드레일 테스트 패키지 초기화 모듈
+# title: refactoring-mechanical-tests-pkg
+# description: refactoring-mechanical 단위·계약·가드레일 테스트 패키지 초기화 모듈
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
 # status: draft

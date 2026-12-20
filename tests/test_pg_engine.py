@@ -25,7 +25,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mechanical_refactor.pg_engine import (
+from refactoring_mechanical.pg_engine import (
     _extract_pg_host,
     _extract_table_name,
     analyze_pg_alembic_file,
@@ -33,11 +33,11 @@ from mechanical_refactor.pg_engine import (
     build_pg_plan,
     run_pg_catalog_verification,
 )
-from mechanical_refactor.runtime import CliRuntimeError
-from mechanical_refactor.scanner import scan_repository
+from refactoring_mechanical.runtime import CliRuntimeError
+from refactoring_mechanical.scanner import scan_repository
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ENTRYPOINT = REPO_ROOT / "mechanical-refactor.py"
+ENTRYPOINT = REPO_ROOT / "refactoring-mechanical.py"
 
 
 class TestPgEngine(unittest.TestCase):

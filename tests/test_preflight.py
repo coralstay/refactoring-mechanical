@@ -23,11 +23,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mechanical_refactor.scanner import scan_repository
-from mechanical_refactor.selector import select_strategies
+from refactoring_mechanical.scanner import scan_repository
+from refactoring_mechanical.selector import select_strategies
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ENTRYPOINT = REPO_ROOT / "mechanical-refactor.py"
+ENTRYPOINT = REPO_ROOT / "refactoring-mechanical.py"
 
 
 class TestPreflight(unittest.TestCase):

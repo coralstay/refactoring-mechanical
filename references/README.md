@@ -1,5 +1,5 @@
 ---
-title: mechanical-refactor-references
+title: refactoring-mechanical-references
 description: 워크스페이스 명령줄 인터페이스(CLI) 규칙 정본 12종 미러 및 독트리·배포 서비스 다언어·데이터베이스 테이블 리팩토링 출처 색인
 authors: [coralstay, ai-antigravity]
 license: AGPL-3.0-only
@@ -10,7 +10,7 @@ updated_date: '2026-12-20'
 
 # 참고 규격 및 정본 출처 (`references/`)
 
-<!-- [왜] 신규 명령줄 인터페이스 도구(mechanical-refactor)가 워크스페이스 CLI 계약(CLI-01~CLI-09, AE-01~AE-09)과 독트리(freeride) 기반 다언어·데이터베이스 테이블 리팩토링 근거를 자립적으로 참조하고 검증할 수 있어야 한다. -->
+<!-- [왜] 신규 명령줄 인터페이스 도구(refactoring-mechanical)가 워크스페이스 CLI 계약(CLI-01~CLI-09, AE-01~AE-09)과 독트리(freeride) 기반 다언어·데이터베이스 테이블 리팩토링 근거를 자립적으로 참조하고 검증할 수 있어야 한다. -->
 <!-- [동작] engineering-baselines 및 bin 저장소의 기존 CLI 규칙·평가 루브릭·품질 게이트 정본 12종을 본 디렉터리 하위에 원형 보존하고, freeride(doctree) 및 실전 서비스 13개 언어군과 신규 데이터베이스 테이블 리팩토링 정본의 매핑을 색인한다. -->
 <!-- [확인] references/ 하위 12개 정본 파일 존재 여부, cli-audit --strict, source-header lint --strict, docsync check --strict 실행으로 정합성을 검증한다. -->
 <!-- [한계] references/ 하위 CLI 규칙 파일은 engineering-baselines 및 bin 정본의 스냅샷 미러이므로 원본 규격 개정 시 재동기화가 필요하며, 저작권 원서 PDF 본문은 수록하지 않는다. -->

@@ -1,5 +1,5 @@
 # ---
-# title: mechanical-refactor-package
+# title: refactoring-mechanical-package
 # description: 결정론적 다언어·데이터베이스 기계적 리팩토링 전략 선택기 패키지 공개 인터페이스
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
@@ -16,7 +16,7 @@
 
 from __future__ import annotations
 
-TOOL_NAME = "mechanical-refactor"
+TOOL_NAME = "refactoring-mechanical"
 __version__ = "0.1.0"
 
 __all__ = ["TOOL_NAME", "__version__"]

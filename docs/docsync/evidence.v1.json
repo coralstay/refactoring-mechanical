@@ -1,6 +1,6 @@
 {
   "entries": [],
-  "facts_sha256": "4616e0d2ffcb03514ba5b31b1f1a10c5ae664ffecc3b9ff96195c41ce12c9b33",
-  "repository": "coralstay/mechanical-refactor",
+  "facts_sha256": "8458794af53c36bc41898fc881fd87cf6a9e25980b01ed16cbac1aec7bb25a93",
+  "repository": "coralstay/refactoring-mechanical",
   "schema_version": 1
 }

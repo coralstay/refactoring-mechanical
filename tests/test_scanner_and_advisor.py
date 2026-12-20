@@ -23,15 +23,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mechanical_refactor.advisor import (
+from refactoring_mechanical.advisor import (
     parse_advisor_json,
     run_advisor_command,
     validate_and_merge_advice,
 )
-from mechanical_refactor.catalog import SUPPORTED_FRAMEWORKS, SUPPORTED_LANGUAGES
-from mechanical_refactor.runtime import CliRuntimeError
-from mechanical_refactor.scanner import scan_repository
-from mechanical_refactor.selector import build_advisor_packet, select_strategies
+from refactoring_mechanical.catalog import SUPPORTED_FRAMEWORKS, SUPPORTED_LANGUAGES
+from refactoring_mechanical.runtime import CliRuntimeError
+from refactoring_mechanical.scanner import scan_repository
+from refactoring_mechanical.selector import build_advisor_packet, select_strategies
 
 
 class TestScannerAndAdvisor(unittest.TestCase):

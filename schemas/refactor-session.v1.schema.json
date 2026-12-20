@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://coralstay.github.io/mechanical-refactor/schemas/refactor-session.v1.schema.json",
+  "$id": "https://coralstay.github.io/refactoring-mechanical/schemas/refactor-session.v1.schema.json",
   "title": "Mechanical Refactor Ordered Session Ledger v1",
-  "description": "Strict step-order state machine and SHA-256 sealed artifact ledger (.mechanical-refactor/session.json).",
+  "description": "Strict step-order state machine and SHA-256 sealed artifact ledger (.refactoring-mechanical/session.json).",
   "type": "object",
   "additionalProperties": false,
   "required": [

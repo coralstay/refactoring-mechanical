@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://coralstay.dev/schemas/refactor-scan.v1.schema.json",
   "title": "Mechanical Refactor Repository Scan Record (v1)",
-  "description": "Deterministic static repository profile emitted by mechanical-refactor scan.",
+  "description": "Deterministic static repository profile emitted by refactoring-mechanical scan.",
   "type": "object",
   "required": [
     "repo_path",

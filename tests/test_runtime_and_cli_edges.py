@@ -26,9 +26,9 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from mechanical_refactor import cli
-from mechanical_refactor.preflight import run_baseline_command, run_baseline_commands
-from mechanical_refactor.runtime import (
+from refactoring_mechanical import cli
+from refactoring_mechanical.preflight import run_baseline_command, run_baseline_commands
+from refactoring_mechanical.runtime import (
     EXIT_FAIL,
     EXIT_OK,
     EXIT_SIGPIPE,
@@ -89,7 +89,7 @@ class TestRuntimeAndCliEdges(unittest.TestCase):
         with redirect_stdout(buf):
             write_json_envelope("scan", "PASS", {"k": 1}, [{"a": 2}], extra={"x": 9, "tool": "ignored"})
         parsed = json.loads(buf.getvalue())
-        self.assertEqual(parsed["tool"], "mechanical-refactor")
+        self.assertEqual(parsed["tool"], "refactoring-mechanical")
         self.assertEqual(parsed["x"], 9)
 
         nd_buf = io.StringIO()
@@ -151,7 +151,7 @@ class TestRuntimeAndCliEdges(unittest.TestCase):
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(cli.main(["--version"]), EXIT_OK)
-        self.assertIn("mechanical-refactor 0.", out.getvalue())
+        self.assertIn("refactoring-mechanical 0.", out.getvalue())
 
         out = io.StringIO()
         with redirect_stdout(out):

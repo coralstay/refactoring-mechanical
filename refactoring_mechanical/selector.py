@@ -1,5 +1,5 @@
 # ---
-# title: mechanical-refactor-selector
+# title: refactoring-mechanical-selector
 # description: 스캔 사실 원장 기반 순수 함수형 기계적 리팩토링 전략 선택기 및 대규모 언어 모델 조언 패킷 생성기
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
@@ -19,8 +19,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from mechanical_refactor.catalog import STRATEGIES
-from mechanical_refactor.models import (
+from refactoring_mechanical.catalog import STRATEGIES
+from refactoring_mechanical.models import (
     DEFAULT_UNMEASURED_READINESS,
     DatabaseSignals,
     FileSignal,

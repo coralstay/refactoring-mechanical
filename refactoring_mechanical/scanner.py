@@ -1,5 +1,5 @@
 # ---
-# title: mechanical-refactor-scanner
+# title: refactoring-mechanical-scanner
 # description: 13개 언어군·8개 프레임워크·DB 마이그레이션(SQL/Alembic) 결정론적 저장소 프로파일러 및 Git 핫스팟 계측기
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
@@ -23,7 +23,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from mechanical_refactor.analyzers import (
+from refactoring_mechanical.analyzers import (
     analyze_alembic_python_file,
     analyze_brace_language,
     analyze_html_css_file,
@@ -33,8 +33,8 @@ from mechanical_refactor.analyzers import (
     analyze_sql_file,
     detect_frameworks_from_manifest,
 )
-from mechanical_refactor.catalog import EXTENSION_TO_LANGUAGE
-from mechanical_refactor.models import (
+from refactoring_mechanical.catalog import EXTENSION_TO_LANGUAGE
+from refactoring_mechanical.models import (
     DatabaseSignals,
     FileSignal,
     GitHotspot,
@@ -42,7 +42,7 @@ from mechanical_refactor.models import (
     RepoScanResult,
     TestSafety,
 )
-from mechanical_refactor.preflight import assess_readiness, is_readiness_config_file
+from refactoring_mechanical.preflight import assess_readiness, is_readiness_config_file
 
 EXCLUDED_DIRS: frozenset[str] = frozenset(
     {
@@ -76,7 +76,7 @@ EXCLUDED_DIRS: frozenset[str] = frozenset(
         ".opensource",
         ".book-sources",
         ".worktrees",
-        ".mechanical-refactor",
+        ".refactoring-mechanical",
         "contents",
         "content_data",
         "oss-src",

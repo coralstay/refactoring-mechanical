@@ -7,7 +7,7 @@
 # created_date: '2026-12-20'
 # updated_date: '2026-12-20'
 # ---
-# [왜] mechanical-refactor 실행 파일이 references/cli-standards/에 정의된 CLI-01~CLI-09 및 AE-01~AE-09 계약을 회귀 없이 충족함을 서브프로세스 블랙박스 테스트로 보증한다.
+# [왜] refactoring-mechanical 실행 파일이 references/cli-standards/에 정의된 CLI-01~CLI-09 및 AE-01~AE-09 계약을 회귀 없이 충족함을 서브프로세스 블랙박스 테스트로 보증한다.
 # [동작] --help, --version, NO_COLOR=1, 미지원 플래그, scan->select 파이프, NDJSON 스트리밍, 오류 봉투, SIGPIPE 닫힌 파이프, AE-09 비네트워크 정적 불변식을 검증한다.
 # [확인] python3 -B -m unittest tests/test_cli_contract.py -v 통과.
 # [한계] POSIX 파이프 및 시그널 규약을 전제로 검증한다.
@@ -26,7 +26,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ENTRYPOINT = REPO_ROOT / "mechanical-refactor.py"
+ENTRYPOINT = REPO_ROOT / "refactoring-mechanical.py"
 
 
 class TestCliContract(unittest.TestCase):
@@ -63,7 +63,7 @@ class TestCliContract(unittest.TestCase):
     def test_cli02_version(self) -> None:
         proc = self._run("--version")
         self.assertEqual(proc.returncode, 0)
-        self.assertTrue(proc.stdout.strip().startswith("mechanical-refactor 0."))
+        self.assertTrue(proc.stdout.strip().startswith("refactoring-mechanical 0."))
 
     def test_cli03_no_color_and_cli04_unknown_flag(self) -> None:
         proc = self._run("--__cli_audit_invalid_flag__", env_override={"NO_COLOR": "1"})
@@ -79,7 +79,7 @@ class TestCliContract(unittest.TestCase):
         for key in ("schema_version", "tool", "command", "verdict", "summary", "items"):
             self.assertIn(key, data)
         self.assertEqual(data["schema_version"], 1)
-        self.assertEqual(data["tool"], "mechanical-refactor")
+        self.assertEqual(data["tool"], "refactoring-mechanical")
         self.assertEqual(data["summary"]["supported_languages"], 13)
         self.assertEqual(data["summary"]["supported_frameworks"], 8)
         self.assertEqual(data["summary"]["strategies"], 27)
@@ -90,7 +90,7 @@ class TestCliContract(unittest.TestCase):
         self.assertEqual(len(lines), 27)
         first = json.loads(lines[0])
         self.assertEqual(first["schema_version"], 1)
-        self.assertEqual(first["tool"], "mechanical-refactor")
+        self.assertEqual(first["tool"], "refactoring-mechanical")
 
     def test_scan_to_select_pipe_and_actionable_error_envelope(self) -> None:
         scan_proc = self._run("scan", str(REPO_ROOT), "--stateless", "--json")
@@ -108,7 +108,7 @@ class TestCliContract(unittest.TestCase):
         self.assertIn("advisor_packet", sel)
         self.assertEqual(sel["verdict"], "PASS")
 
-        err_proc = self._run("scan", "/nonexistent/path/for/mechanical-refactor", "--stateless", "--json")
+        err_proc = self._run("scan", "/nonexistent/path/for/refactoring-mechanical", "--stateless", "--json")
         self.assertEqual(err_proc.returncode, 2)
         err_obj = json.loads(err_proc.stdout)
         self.assertEqual(err_obj["verdict"], "FAIL")
@@ -132,7 +132,7 @@ class TestCliContract(unittest.TestCase):
 
     def test_ae09_no_network_or_ipc_imports_in_package(self) -> None:
         forbidden = {"socket", "socketserver", "http", "urllib", "xmlrpc", "requests", "httpx"}
-        for py_file in (REPO_ROOT / "mechanical_refactor").glob("*.py"):
+        for py_file in (REPO_ROOT / "refactoring_mechanical").glob("*.py"):
             tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):

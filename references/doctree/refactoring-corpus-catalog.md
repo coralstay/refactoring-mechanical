@@ -10,7 +10,7 @@ updated_date: '2026-12-20'
 
 # 독트리(`freeride`) 리팩토링 정본 자료 카탈로그
 
-<!-- [왜] mechanical-refactor의 27종 기계적 리팩토링 전략과 0단계 preflight 준비도 기준이 근거하는 원서 서지·국제 표준·검증 논문·오픈소스 도구를 독트리(freeride) 원천에서 직접 추출해 단일 참조 색인으로 보관한다. -->
+<!-- [왜] refactoring-mechanical의 27종 기계적 리팩토링 전략과 0단계 preflight 준비도 기준이 근거하는 원서 서지·국제 표준·검증 논문·오픈소스 도구를 독트리(freeride) 원천에서 직접 추출해 단일 참조 색인으로 보관한다. -->
 <!-- [동작] freeride/doctree/docs/VERIFIED_LIBRARY_CATALOG.md(5대 공학 분야 100권), freeride/references/drive-staging(테스트·스타일·아키텍처 공개 표준 16종), freeride/references/registry.yaml(DB 리팩토링 표준·도구)을 저작권 안전 메타데이터 형식으로 요약한다. -->
 <!-- [확인] source-header lint --strict 및 docsync check --strict 실행으로 형식과 정합성을 검증한다. -->
 <!-- [한계] 저작권 보호를 위해 원서 PDF 본문은 포함하지 않으며, 공개 가능한 서지 식별자(ISBN-13/DOI)와 공식 표준 포인터만 수록한다. -->
@@ -20,7 +20,7 @@ updated_date: '2026-12-20'
 
 ## 1. 독트리 공개 테스트·스타일·아키텍처 표준 (`freeride/references/drive-staging/`)
 
-| 분류 | 표준 · 학술 논문 · 가이드 | 독트리 보관 경로 / 식별자 | `mechanical-refactor` 적용 영역 |
+| 분류 | 표준 · 학술 논문 · 가이드 | 독트리 보관 경로 / 식별자 | `refactoring-mechanical` 적용 영역 |
 | :--- | :--- | :--- | :--- |
 | **변이 테스트** | Papadakis et al. (2019), *Mutation Testing Advances* | `02-testing-standards/Papadakis-et-al-2019-Mutation-Testing-Advances.pdf` (`DOI 10.1016/bs.adcom.2018.03.015`) | `preflight` (`L3_INSTRUMENTED` 변이 축), `SAFE-04` |
 | **메타모픽 테스트** | Chen et al. (2018), *Metamorphic Testing Survey* | `02-testing-standards/Chen-et-al-2018-Metamorphic-Testing-Survey.pdf` (`DOI 10.1145/3143561`) | 오라클 부재 구간 행위 보존 검증 |

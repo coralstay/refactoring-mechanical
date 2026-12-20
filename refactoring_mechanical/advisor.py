@@ -1,5 +1,5 @@
 # ---
-# title: mechanical-refactor-advisor
+# title: refactoring-mechanical-advisor
 # description: 외부 대규모 언어 모델·코딩 에이전트 파이프 조언(JSON) 스키마 검증 및 안전 가드레일 병합기 (네트워크/API 비의존)
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
@@ -22,9 +22,9 @@ import subprocess
 from collections.abc import Mapping
 from typing import Any
 
-from mechanical_refactor.catalog import strategy_map
-from mechanical_refactor.models import StrategyDecision, StrategySpec
-from mechanical_refactor.runtime import EXIT_FAIL, EXIT_USAGE, CliRuntimeError
+from refactoring_mechanical.catalog import strategy_map
+from refactoring_mechanical.models import StrategyDecision, StrategySpec
+from refactoring_mechanical.runtime import EXIT_FAIL, EXIT_USAGE, CliRuntimeError
 
 DEFAULT_ADVISOR_TIMEOUT = 60
 

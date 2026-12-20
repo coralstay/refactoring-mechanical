@@ -1,5 +1,5 @@
 # ---
-# title: mechanical-refactor-session
+# title: refactoring-mechanical-session
 # description: 0단계 preflight부터 4단계 verify 및 PostgreSQL 3-릴리스까지 실행 순서를 SHA-256 해시 체인으로 강제하는 상태 머신 원장
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
@@ -8,9 +8,9 @@
 # updated_date: '2026-12-20'
 # ---
 # [왜] 개별 명령이 상태를 공유하지 않으면 에이전트나 사용자가 기준선 테스트 검증이나 스캔·전략 선택 단계를 건너뛰거나 PostgreSQL Expand-Migrate-Contract 순서를 위반할 수 있으므로, 저장소별 세션 원장과 SHA-256 봉인으로 순서를 하드 게이트로 강제한다.
-# [동작] 입력: 저장소 경로, 단계명(preflight/scan/select/advise/pg_plan/verify), 산출물 딕셔너리, PostgreSQL 릴리스 단계(expand/migrate/contract) → 처리: 선행 단계 PASS 확인, 봉인 파일 SHA-256 무결성 검증, 상태 전이 기록(.mechanical-refactor/session.json 및 자체 .gitignore 생성) → 출력: 세션 상태·무결성·다음 필수 명령 딕셔너리.
+# [동작] 입력: 저장소 경로, 단계명(preflight/scan/select/advise/pg_plan/verify), 산출물 딕셔너리, PostgreSQL 릴리스 단계(expand/migrate/contract) → 처리: 선행 단계 PASS 확인, 봉인 파일 SHA-256 무결성 검증, 상태 전이 기록(.refactoring-mechanical/session.json 및 자체 .gitignore 생성) → 출력: 세션 상태·무결성·다음 필수 명령 딕셔너리.
 # [확인] tests/test_session_workflow.py, arch-fitness.py --strict 및 실전 서비스 0~4단계 순차 실행으로 검증한다.
-# [한계] 로컬 파일시스템 세션 파일(.mechanical-refactor/session.json)에 기반하며, 단순 읽기 전용 진단은 --stateless 또는 --dry-run 플래그를 명시할 때만 우회된다.
+# [한계] 로컬 파일시스템 세션 파일(.refactoring-mechanical/session.json)에 기반하며, 단순 읽기 전용 진단은 --stateless 또는 --dry-run 플래그를 명시할 때만 우회된다.
 
 """Strict ordered refactoring workflow session ledger with SHA-256 artifact sealing."""
 
@@ -23,10 +23,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from mechanical_refactor import TOOL_NAME
-from mechanical_refactor.runtime import EXIT_FAIL, EXIT_USAGE, CliRuntimeError
+from refactoring_mechanical import TOOL_NAME
+from refactoring_mechanical.runtime import EXIT_FAIL, EXIT_USAGE, CliRuntimeError
 
-SESSION_DIR_NAME = ".mechanical-refactor"
+SESSION_DIR_NAME = ".refactoring-mechanical"
 SESSION_FILE_NAME = "session.json"
 BEFORE_FILE_NAME = "before.json"
 SELECTION_FILE_NAME = "selection.json"
@@ -71,7 +71,7 @@ def _ensure_session_dir(session_dir: Path) -> None:
     session_dir.mkdir(parents=True, exist_ok=True)
     gitignore_path = session_dir / ".gitignore"
     if not gitignore_path.exists():
-        gitignore_path.write_text("# mechanical-refactor local session artifacts\n*\n", encoding="utf-8")
+        gitignore_path.write_text("# refactoring-mechanical local session artifacts\n*\n", encoding="utf-8")
 
 
 def _write_sealed_artifact(session_dir: Path, filename: str, payload: Any) -> tuple[Path, str]:

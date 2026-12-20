@@ -1,8 +1,8 @@
 {
   "include": [
-    "mechanical-refactor.py",
+    "refactoring-mechanical.py",
     "pyproject.toml",
-    "mechanical_refactor/**",
+    "refactoring_mechanical/**",
     "tests/**",
     "docs/**",
     "references/README.md",
