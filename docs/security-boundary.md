@@ -29,5 +29,6 @@ updated_date: '2026-12-20'
 
 - **격리 파일 차단**: `*.bak` 파일·디렉터리, 심볼릭 링크, `.git/`, `.opensource/`, `contents/`, `content_data/` 등 저작권·산출물 디렉터리는 스캐너에서 무조건 제외합니다.
 - **대규모 언어 모델 출력 불신 원칙**: `advise` 단계는 외부 조언 JSON을 비신뢰 입력으로 간주해 스키마 검증(`schema_version == 1`), 미등록 전략 ID 차단, `BLOCKED_BY_PREREQUISITE` 전략 강행 차단을 결정론적으로 수행합니다.
-- **명령 인젝션 차단 (`CWE-78`)**: `--advisor-cmd`와 `--test-cmd`는 `shlex.split`과 `subprocess.run(..., shell=False, timeout=...)`으로만 실행하며 셸 메타문자 해석을 허용하지 않습니다.
+- **명령 인젝션 차단 (`CWE-78`)**: `--advisor-cmd`, `--baseline-cmd`, `--test-cmd` 및 `psql` 호출은 `shlex.split`과 `subprocess.run(..., shell=False, timeout=...)`으로만 실행하며 셸 메타문자 해석을 허용하지 않습니다.
+- **운영 PostgreSQL 접속 차단**: `verify --pg-dsn`은 기본적으로 로컬 호스트(`localhost`, `127.0.0.1`, `::1`, 유닉스 소켓)만 허용하며 비로컬 호스트는 `PG_NONLOCAL_DSN_BLOCKED`로 거부합니다(격리 스테이징 전용 `--pg-allow-nonlocal` 명시 시 예외).
 - **표준 입력·출력 위생**: `--from-stdin` 입력은 `2 MiB` 상한으로 제한하고, 출력 오류 메시지는 `ECMA-48` 터미널 제어 시퀀스를 제거하며(`CLI-03`), 닫힌 파이프(`SIGPIPE`)는 종료 코드 `141`로 종료합니다(`CLI-09`).

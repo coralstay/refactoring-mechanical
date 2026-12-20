@@ -168,8 +168,8 @@ class TestScannerAndAdvisor(unittest.TestCase):
             self.assertEqual(set(scan.detected_frameworks), set(SUPPORTED_FRAMEWORKS))
             self.assertEqual(scan.test_safety.safety_level, "ESTABLISHED")
             self.assertTrue(scan.database_signals.has_migration_tool)
-            self.assertIn("ALEMBIC_DESTRUCTIVE_ALTER", scan.database_signals.unsafe_ddl_patterns)
-            self.assertIn("DESTRUCTIVE_ALTER_TABLE", scan.database_signals.unsafe_ddl_patterns)
+            self.assertIn("PG-03", scan.database_signals.unsafe_ddl_patterns)
+            self.assertIn("PG-02", scan.database_signals.unsafe_ddl_patterns)
 
             all_paths = {sig.path for sig in scan.signals}
             for path in all_paths:

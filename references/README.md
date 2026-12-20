@@ -60,7 +60,7 @@ updated_date: '2026-12-20'
 | **`html-css`** | `.html`, `.htm`, `.css`, `.scss`, `.sass`, `.less` | `cli-showcase`, `settlebook`(Tailwind CSS), `pdf-flow-server` | `stylelint`, `prettier`, `htmlhint`, `playwright` |
 | **`csharp-blazor`** | `.cs`, `.razor`, `.cshtml`, `.csproj` | Blazor 컴포넌트/코드비하인드 및 .NET 서비스 대상 | `dotnet-format`, `roslyn-analyzers`, `bunit`, `xunit` |
 | **`swift`** | `.swift`, `Package.swift` | `enclave-ssh-queue`(Swift 6), `infra-cost-radar`(Swift 6) | `swiftformat`, `swiftlint`, `swift-test` |
-| **`sql-database`** | `.sql`, SQL/Alembic/Flyway 마이그레이션 | `databases` 18종 + **`freeride/databases/docs/database-table-refactoring.md`**, `settlebook`, `pdf-flow-server`, `pg-orm-boundary-lab` | `sqlfluff`, `squawk`, `pgroll`, `gh-ost`, `flyway`, `alembic` |
+| **`sql-database`** | `.sql`, PostgreSQL/Alembic/Flyway 마이그레이션 (PostgreSQL 단일 고정) | `databases` 18종 + **`freeride/databases/docs/database-table-refactoring.md`**, `settlebook`, `pdf-flow-server`, `pg-orm-boundary-lab` | `sqlfluff`, `squawk`, `pgroll`, `pg_repack`, `flyway`, `alembic`, `psql` |
 | **`shell`** | `.sh`, `.bash`, `.zsh` | `cloud-devops`, `handcrafted-cpp`, `networking`, `software-architecture` | `shellcheck`, `shfmt`, `bats`, `shellspec` |
 | **`iac-config`** | `.tf`, `.tfvars`, `.hcl`, `Dockerfile`, CI/Kubernetes `.yaml`/`.yml` | `cloud-devops`, `settlebook`, `pdf-flow-server` | `terraform`, `tflint`, `actionlint`, `kubeconform`, `checkov` |
 

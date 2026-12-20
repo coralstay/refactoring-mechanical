@@ -21,6 +21,7 @@ import re
 from pathlib import Path
 
 from refactor_selector.models import FileSignal
+from refactor_selector.pg_engine import analyze_pg_alembic_file, analyze_pg_sql_file
 
 _LONG_FILE_LINES = 400
 _LONG_SHELL_LINES = 250
@@ -28,35 +29,6 @@ _LARGE_FUNC_LINES = 50
 _LONG_PARAM_COUNT = 6
 _DEEP_NESTING_LIMIT = 4
 _HIGH_BRANCH_LIMIT = 8
-
-_SQL_DESTRUCTIVE_RE = re.compile(
-    r"\bALTER\s+TABLE\b[^;]*?\b(RENAME\s+COLUMN|RENAME\s+TO|DROP\s+COLUMN|ALTER\s+COLUMN\b[^;]*?\bTYPE)\b",
-    re.IGNORECASE | re.DOTALL,
-)
-_SQL_ADD_NOT_NULL_RE = re.compile(
-    r"\bALTER\s+TABLE\b[^;]*?\bADD\s+(?:COLUMN\s+)?\w+[^;]*?\bNOT\s+NULL\b",
-    re.IGNORECASE | re.DOTALL,
-)
-_SQL_CREATE_INDEX_RE = re.compile(
-    r"\bCREATE\s+(?:UNIQUE\s+)?INDEX\b(?!\s+CONCURRENTLY\b)",
-    re.IGNORECASE,
-)
-_SQL_CONSTRAINT_RE = re.compile(
-    r"\bALTER\s+TABLE\b[^;]*?\bADD\s+CONSTRAINT\b[^;]*?\b(FOREIGN\s+KEY|CHECK)\b",
-    re.IGNORECASE | re.DOTALL,
-)
-_SQL_SET_NOT_NULL_RE = re.compile(
-    r"\bALTER\s+TABLE\b[^;]*?\bSET\s+NOT\s+NULL\b",
-    re.IGNORECASE | re.DOTALL,
-)
-_SQL_SELECT_STAR_RE = re.compile(r"\bSELECT\s+\*\s+FROM\b", re.IGNORECASE)
-_SQL_LEADING_WILDCARD_RE = re.compile(r"\bLIKE\s+'%[^']*'", re.IGNORECASE)
-_SQL_LOCK_TIMEOUT_RE = re.compile(r"\block_timeout\b", re.IGNORECASE)
-_SQL_DDL_PRESENT_RE = re.compile(r"\b(ALTER\s+TABLE|CREATE\s+(?:UNIQUE\s+)?INDEX)\b", re.IGNORECASE)
-
-_ALEMBIC_DESTRUCTIVE_RE = re.compile(r"\bop\.(drop_column|alter_column|rename_table|drop_table)\s*\(")
-_ALEMBIC_INDEX_RE = re.compile(r"\bop\.create_index\s*\([^)]*\)")
-_ALEMBIC_CONSTRAINT_RE = re.compile(r"\bop\.(create_foreign_key|create_check_constraint)\s*\(")
 
 _CPP_RAW_RE = re.compile(r"\b(malloc|calloc|realloc|free|delete)\s*(\(|\[|\s)")
 _CPP_MACRO_CONST_RE = re.compile(r"^\s*#define\s+[A-Z][A-Z0-9_]*\s+[0-9\"']", re.MULTILINE)
@@ -207,41 +179,8 @@ def analyze_alembic_python_file(
     text: str,
     line_count: int,
 ) -> tuple[list[FileSignal], set[str], bool]:
-    """Detect lock-risky DDL operations inside Python Alembic migration files."""
-    signals: list[FileSignal] = []
-    patterns: set[str] = set()
-    unsafe_ddl = False
-
-    if _ALEMBIC_DESTRUCTIVE_RE.search(text):
-        unsafe_ddl = True
-        patterns.add("ALEMBIC_DESTRUCTIVE_ALTER")
-        signals.append(
-            FileSignal(
-                rel_path, "sql-database", "DB_DESTRUCTIVE_ALTER", "HIGH", line_count,
-                "Alembic 파괴적 스키마 연산(drop_column/alter_column/rename_table) 탐지", 1,
-            )
-        )
-    for match in _ALEMBIC_INDEX_RE.finditer(text):
-        if "postgresql_concurrently=True" not in match.group(0):
-            unsafe_ddl = True
-            patterns.add("ALEMBIC_NON_CONCURRENT_INDEX")
-            signals.append(
-                FileSignal(
-                    rel_path, "sql-database", "DB_UNSAFE_DDL", "MEDIUM", line_count,
-                    "Alembic op.create_index에 postgresql_concurrently=True 미지정", 1,
-                )
-            )
-            break
-    if _ALEMBIC_CONSTRAINT_RE.search(text):
-        unsafe_ddl = True
-        patterns.add("ALEMBIC_CONSTRAINT_RISK")
-        signals.append(
-            FileSignal(
-                rel_path, "sql-database", "DB_CONSTRAINT_RISK", "MEDIUM", line_count,
-                "Alembic 외래 키/체크 제약 추가 탐지 (NOT VALID 단계적 적용 검토 필요)", 1,
-            )
-        )
-    return signals, patterns, unsafe_ddl
+    """Delegate PostgreSQL Alembic migration analysis to pg_engine."""
+    return analyze_pg_alembic_file(rel_path, text, line_count)
 
 
 def analyze_python_file(rel_path: str, text: str, line_count: int) -> tuple[list[FileSignal], set[str]]:
@@ -527,95 +466,10 @@ def analyze_iac_file(rel_path: str, text: str, line_count: int) -> list[FileSign
     return signals
 
 
-def _detect_sql_engines(text: str) -> set[str]:
-    found: set[str] = set()
-    upper = text.upper()
-    if any(tok in upper for tok in ("CONCURRENTLY", "JSONB", "SERIAL", "LOCK_TIMEOUT", "NOT VALID")):
-        found.add("postgresql")
-    if any(tok in upper for tok in ("INNODB", "AUTO_INCREMENT", "ALGORITHM=INSTANT", "ALGORITHM=INPLACE")):
-        found.add("mysql")
-    if "PRAGMA " in upper or "AUTOINCREMENT" in upper:
-        found.add("sqlite")
-    if "VARCHAR2" in upper or "DBMS_REDEFINITION" in upper:
-        found.add("oracle")
-    return found
-
-
-def _collect_sql_ddl_signals(
-    rel_path: str,
-    text: str,
-    line_count: int,
-) -> tuple[list[FileSignal], set[str], bool]:
-    signals: list[FileSignal] = []
-    patterns: set[str] = set()
-    unsafe_ddl = False
-    upper = text.upper()
-
-    if _SQL_DESTRUCTIVE_RE.search(text):
-        unsafe_ddl = True
-        patterns.add("DESTRUCTIVE_ALTER_TABLE")
-        signals.append(
-            FileSignal(
-                rel_path, "sql-database", "DB_DESTRUCTIVE_ALTER", "HIGH", line_count,
-                "직접 RENAME/DROP COLUMN 또는 컬럼 타입 변경 탐지 (Expand-Migrate-Contract 필요)", 1,
-            )
-        )
-    if _SQL_ADD_NOT_NULL_RE.search(text) and "DEFAULT" not in upper:
-        unsafe_ddl = True
-        patterns.add("ADD_NOT_NULL_WITHOUT_DEFAULT")
-        signals.append(
-            FileSignal(
-                rel_path, "sql-database", "DB_UNSAFE_DDL", "HIGH", line_count,
-                "기본값 없는 NOT NULL 컬럼 추가 탐지 (테이블 락·기존 행 충돌 위험)", 1,
-            )
-        )
-    if _SQL_CREATE_INDEX_RE.search(text):
-        unsafe_ddl = True
-        patterns.add("NON_CONCURRENT_INDEX")
-        signals.append(
-            FileSignal(
-                rel_path, "sql-database", "DB_UNSAFE_DDL", "MEDIUM", line_count,
-                "비동시 CREATE INDEX 탐지 (PostgreSQL은 CONCURRENTLY, MySQL은 LOCK=NONE 검토 필요)", 1,
-            )
-        )
-    if (_SQL_CONSTRAINT_RE.search(text) and "NOT VALID" not in upper) or _SQL_SET_NOT_NULL_RE.search(text):
-        unsafe_ddl = True
-        patterns.add("BLOCKING_CONSTRAINT_VALIDATION")
-        signals.append(
-            FileSignal(
-                rel_path, "sql-database", "DB_CONSTRAINT_RISK", "HIGH", line_count,
-                "NOT VALID 분리 없는 제약 추가 또는 직접 SET NOT NULL 탐지", 1,
-            )
-        )
-    return signals, patterns, unsafe_ddl
-
-
 def analyze_sql_file(
     rel_path: str,
     text: str,
     line_count: int,
 ) -> tuple[list[FileSignal], set[str], set[str], bool, bool, bool]:
-    """Analyze SQL scripts for lock-unsafe DDL, missing lock_timeout, and query antipatterns."""
-    signals, patterns, unsafe_ddl = _collect_sql_ddl_signals(rel_path, text, line_count)
-    engines = _detect_sql_engines(text)
-    missing_lock_timeout = False
-    has_antipattern = False
-
-    if _SQL_DDL_PRESENT_RE.search(text) and not _SQL_LOCK_TIMEOUT_RE.search(text):
-        missing_lock_timeout = True
-        patterns.add("MISSING_LOCK_TIMEOUT")
-        signals.append(
-            FileSignal(
-                rel_path, "sql-database", "DB_MISSING_LOCK_TIMEOUT", "MEDIUM", line_count,
-                "DDL 스크립트 내 lock_timeout 미선언 (락 대기열 확산 위험)", 1,
-            )
-        )
-    if _SQL_SELECT_STAR_RE.search(text) or _SQL_LEADING_WILDCARD_RE.search(text):
-        has_antipattern = True
-        signals.append(
-            FileSignal(
-                rel_path, "sql-database", "DB_SQL_ANTIPATTERN", "LOW", line_count,
-                "SELECT * 또는 선행 와일드카드 LIKE '%...' 안티패턴 탐지", 1,
-            )
-        )
-    return signals, patterns, engines, unsafe_ddl, missing_lock_timeout, has_antipattern
+    """Delegate PostgreSQL SQL migration/query analysis (PG-01..PG-10) to pg_engine."""
+    return analyze_pg_sql_file(rel_path, text, line_count)

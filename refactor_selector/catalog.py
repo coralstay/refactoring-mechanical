@@ -138,9 +138,9 @@ LANGUAGE_METADATA: dict[str, dict[str, object]] = {
         "default_tools": ["swiftformat", "swiftlint", "swift-test"],
     },
     "sql-database": {
-        "display_name": "SQL & Database Table/Schema Migrations",
+        "display_name": "PostgreSQL SQL & Table/Schema Migrations (PG-Only Fixed)",
         "sources": ["freeride/databases", "toy-project/settlebook", "toy-project/pdf-flow-server", "pg-orm-boundary-lab"],
-        "default_tools": ["sqlfluff", "squawk", "pgroll", "gh-ost", "flyway", "alembic"],
+        "default_tools": ["sqlfluff", "squawk", "pgroll", "pg_repack", "flyway", "alembic", "psql"],
     },
     "shell": {
         "display_name": "POSIX Shell / Bash",
@@ -655,92 +655,92 @@ STRATEGIES: tuple[StrategySpec, ...] = (
         ),
         references=("Spring Framework Reference", "toy-project/settlebook", "pg-orm-boundary-lab"),
     ),
-    # Tier 3: SQL Query & Database Table/Schema Refactorings (SQL + Alembic/Flyway migrations)
+    # Tier 3: PostgreSQL-Only Table/Schema Refactorings (PG-01..PG-10 + Flyway/Alembic)
     StrategySpec(
         id="DB-01",
-        name="데이터베이스 락-안전 DDL 정적 가드 도입 (lock_timeout · CONCURRENTLY · squawk)",
+        name="PostgreSQL 락-안전 DDL 정적 가드 도입 (PG-01~PG-10 · lock_timeout · CONCURRENTLY · squawk)",
         tier="database",
         languages=("sql-database", "python"),
         requires_tests=False,
         behavior_preservation="DDL_LOCK_SAFE",
         summary=(
-            "SQL 및 Alembic 마이그레이션 선두에 lock_timeout/statement_timeout을 강제하고 비동시 "
-            "인덱스 생성, 무제한 락 대기열 유발 DDL을 squawk·sqlfluff로 정적 차단합니다."
+            "PostgreSQL Flyway·Alembic 마이그레이션 선두에 lock_timeout/statement_timeout을 강제하고 "
+            "비동시 인덱스, 트랜잭션 내 CONCURRENTLY, 변동 기본값, 미인덱스 외래 키를 정적 차단합니다."
         ),
         trigger_signals=("DB_MISSING_LOCK_TIMEOUT", "DB_UNSAFE_DDL"),
-        recommended_tools=("squawk", "sqlfluff", "flyway", "alembic"),
+        recommended_tools=("squawk", "sqlfluff", "flyway", "alembic", "psql"),
         verification_gates=(
-            "squawk 락-위험 규칙 위반 0건 및 sqlfluff lint 통과",
-            "스테이징 DB 드라이런 실행 시 ACCESS EXCLUSIVE 장시간 점유 없음",
+            "PG-01~PG-10 정적 위반 0건 및 squawk·sqlfluff lint 통과",
+            "로컬 테스트 PostgreSQL verify --pg-dsn 기준 relfilenode 재작성 0건",
         ),
         references=(
             "PostgreSQL Explicit Locking & Online DDL",
-            "MySQL 8.0 InnoDB Online DDL",
-            "freeride/databases/docs/database-table-refactoring.md",
+            "references/doctree/database-table-refactoring.md",
+            "references/doctree/rdb-refactoring-case-studies.md",
         ),
     ),
     StrategySpec(
         id="DB-02",
-        name="Expand-Migrate-Contract 3단계 무중단 테이블·컬럼 구조 리팩토링",
+        name="PostgreSQL Expand-Migrate-Contract 3-릴리스 무중단 테이블·컬럼 리팩토링",
         tier="database",
         languages=("sql-database", "python"),
         requires_tests=True,
         behavior_preservation="ZERO_DOWNTIME_TRANSITION",
         summary=(
-            "컬럼 이름 변경(Rename Column), 타입 변경(Replace Column), 테이블 분할/병합(Split/Merge "
-            "Table)을 직접 ALTER/op.drop_column 대신 Expand -> Migrate -> Contract 3단계로 분해합니다."
+            "PostgreSQL 컬럼 이름 변경(RENAME), 타입 변경(재작성 유발 TYPE), 삭제(DROP)를 "
+            "pg-plan 3-릴리스 청사진(Expand -> 기본 키 청크 백필 + 이중 쓰기 -> Contract)으로 분해합니다."
         ),
         trigger_signals=("DB_UNSAFE_DDL", "DB_DESTRUCTIVE_ALTER"),
-        recommended_tools=("pgroll", "gh-ost", "flyway", "alembic", "squawk"),
+        recommended_tools=("pgroll", "pg_repack", "flyway", "alembic", "squawk", "psql"),
         verification_gates=(
-            "구·신 애플리케이션 쿼리 과도기 이중 호환 통합 테스트 통과",
-            "백필 전후 행 수·핵심 컬럼 체크섬 100% 일치 및 롤백 검증",
+            "구·신 애플리케이션 SQL 과도기 이중 호환 실측 통과(PG-VERIFY-03/04)",
+            "백필 전후 행 수·IS DISTINCT FROM 불일치 0건 및 relfilenode 재작성 0건",
         ),
         references=(
             "Refactoring Databases (ISBN 9780321293534)",
-            "Martin Fowler Parallel Change (Expand and Contract)",
-            "freeride/databases/docs/database-table-refactoring.md",
+            "GitLab 3-Release Zero-Downtime PostgreSQL Migrations",
+            "references/doctree/rdb-refactoring-case-studies.md",
         ),
     ),
     StrategySpec(
         id="DB-03",
-        name="데이터 품질·참조 무결성 비차단 단계적 강화 (NOT VALID -> VALIDATE)",
+        name="PostgreSQL 데이터 품질·참조 무결성 비차단 강화 (NOT VALID -> VALIDATE CONSTRAINT)",
         tier="database",
         languages=("sql-database", "python"),
         requires_tests=True,
         behavior_preservation="CONSTRAINT_PHASED",
         summary=(
-            "NOT NULL·CHECK·FOREIGN KEY 제약을 즉시 전체 테이블 스캔으로 거는 대신, 인덱스 선행 생성 "
-            "및 위반 행 배치 정제 후 NOT VALID 추가 -> VALIDATE CONSTRAINT 순서로 락 차단 없이 강화합니다."
+            "PostgreSQL NOT NULL·CHECK·FOREIGN KEY 제약을 직접 전 테이블 스캔 락 대신 "
+            "외래 키 인덱스 선행(CONCURRENTLY) + ADD CONSTRAINT NOT VALID -> VALIDATE CONSTRAINT로 강화합니다."
         ),
         trigger_signals=("DB_UNSAFE_DDL", "DB_CONSTRAINT_RISK"),
-        recommended_tools=("squawk", "pgroll", "gh-ost", "flyway", "alembic"),
+        recommended_tools=("squawk", "pgroll", "flyway", "alembic", "psql"),
         verification_gates=(
             "제약 위반 및 고아 레코드 0건 사전 계측",
-            "VALIDATE CONSTRAINT 완료 및 외래 키 참조 인덱스 존재 확인",
+            "VALIDATE CONSTRAINT 완료 및 외래 키 참조 컬럼 인덱스 존재 확인",
         ),
         references=(
             "Refactoring Databases (ISBN 9780321293534)",
             "PostgreSQL Explicit Locking & Online DDL",
-            "freeride/databases/docs/database-table-refactoring.md",
+            "references/doctree/database-table-refactoring.md",
         ),
     ),
     StrategySpec(
         id="DB-04",
-        name="SQL 안티패턴 및 쿼리·테이블 정규화 기계적 치환",
+        name="PostgreSQL 쿼리 안티패턴 및 정규화 기계적 치환",
         tier="database",
         languages=("sql-database",),
         requires_tests=True,
         behavior_preservation="QUERY_RESULT_EQUIVALENT",
         summary=(
-            "SELECT * 확장, 쉼표 구분 목록(Jaywalking)의 교차 테이블 분리, 인덱스 무효화 함수 래핑, "
-            "비명시적 JOIN 구문을 결정론적 SQL 스타일과 정규화 구조로 리팩토링합니다."
+            "SELECT * 확장, 쉼표 구분 목록(Jaywalking)의 교차 테이블 분리, 선행 와일드카드 LIKE 등 "
+            "PostgreSQL 쿼리 안티패턴을 결정론적 SQL과 정규화 구조로 리팩토링합니다."
         ),
         trigger_signals=("DB_SQL_ANTIPATTERN", "SQL_FILE_PRESENT"),
-        recommended_tools=("sqlfluff", "squawk", "flyway"),
+        recommended_tools=("sqlfluff", "squawk", "flyway", "psql"),
         verification_gates=(
-            "동일 테스트 픽스처 대상 쿼리 결과 집합(행/컬럼/정렬) 100% 일치",
-            "sqlfluff 린트 및 실행 계획(EXPLAIN) 회귀 없음 확인",
+            "동일 테스트 픽스처 대상 PostgreSQL 쿼리 결과 집합 100% 일치",
+            "sqlfluff 린트 및 EXPLAIN 실행 계획 회귀 없음 확인",
         ),
         references=(
             "SQL AntiPatterns (ISBN 9788966260041)",

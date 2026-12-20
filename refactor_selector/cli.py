@@ -36,6 +36,7 @@ from refactor_selector.catalog import (
     list_strategies,
 )
 from refactor_selector.models import RepoScanResult, StrategyDecision
+from refactor_selector.pg_engine import build_pg_plan, run_pg_catalog_verification
 from refactor_selector.preflight import DEFAULT_BASELINE_TIMEOUT, run_baseline_command
 from refactor_selector.runtime import (
     EXIT_FAIL,
@@ -74,17 +75,18 @@ Examples:
   {TOOL_NAME} preflight /path/to/repo --json
   {TOOL_NAME} catalog --json
   {TOOL_NAME} scan /path/to/repo --json | {TOOL_NAME} select --from-stdin --json
-  {TOOL_NAME} select /path/to/repo --emit-advisor-packet --json
+  {TOOL_NAME} pg-plan /path/to/repo --json
   {TOOL_NAME} advise /path/to/repo --advisor-input advice.json --json
   {TOOL_NAME} verify --before before.json --after after.json --json
 
 Commands:
   preflight     0단계 테스트 계층·커버리지·변이·정적·실측 도구 준비도(L0~L3) 및 기준선 검증
   catalog       지원 언어 13종 · 프레임워크 8종 및 기계적 리팩토링 전략 카탈로그 27종 조회
-  scan          대상 저장소의 언어·프레임워크·테스트 안전망·Git 핫스팟·정적 및 DB DDL 신호 계측
+  scan          대상 저장소의 언어·프레임워크·테스트 안전망·Git 핫스팟·정적 및 PostgreSQL DDL 신호 계측
   select        스캔 결과를 기반으로 기계적 리팩토링 전략 순위 및 안전망 차단 판정
+  pg-plan       PostgreSQL 전용 PG-01~PG-10 위반 탐지 및 3-릴리스 Expand-Migrate-Contract 청사진 생성
   advise        외부 대규모 언어 모델(LLM) 파이프 조언(JSON)을 가드레일 검증 후 실행 계획 병합
-  verify        리팩토링 전후 스캔 스냅샷 및 테스트 명령으로 행위 보존 검증
+  verify        전후 스캔 차분·테스트 명령 및 선택적 로컬 PostgreSQL relfilenode/이중 호환 실측 검증
 
 Options:
   -h, --help                 이 도움말을 출력하고 종료
@@ -161,11 +163,20 @@ def _register_select_advise_verify_parsers(subparsers: Any) -> None:
     advise_parser.add_argument("--language", choices=SUPPORTED_LANGUAGES, default=None)
     _add_common_output_options(advise_parser)
 
+    pg_plan_parser = subparsers.add_parser("pg-plan", add_help=True, prog=f"{TOOL_NAME} pg-plan")
+    pg_plan_parser.add_argument("target", nargs="?", default=".")
+    _add_common_output_options(pg_plan_parser)
+
     verify_parser = subparsers.add_parser("verify", add_help=True, prog=f"{TOOL_NAME} verify")
-    verify_parser.add_argument("--before", required=True)
-    verify_parser.add_argument("--after", required=True)
+    verify_parser.add_argument("--before", default=None)
+    verify_parser.add_argument("--after", default=None)
     verify_parser.add_argument("--test-cmd", default=None)
     verify_parser.add_argument("--cwd", default=None)
+    verify_parser.add_argument("--pg-dsn", default=None)
+    verify_parser.add_argument("--pg-sql", default=None)
+    verify_parser.add_argument("--pg-compat-old", default=None)
+    verify_parser.add_argument("--pg-compat-new", default=None)
+    verify_parser.add_argument("--pg-allow-nonlocal", action="store_true")
     verify_parser.add_argument("--timeout", type=int, default=DEFAULT_TEST_TIMEOUT)
     _add_common_output_options(verify_parser)
 
@@ -603,20 +614,121 @@ def _handle_advise(args: Any) -> int:
     return EXIT_FAIL if violations else EXIT_OK
 
 
+def _render_pg_plan_text(repo_name: str, plans: list[dict[str, Any]]) -> None:
+    safe_write_line(
+        f"[{TOOL_NAME} pg-plan] repo={repo_name} engine=postgresql blueprints={len(plans)}"
+    )
+    for item in plans:
+        rules = ",".join(item["rules_triggered"]) or "PG-INFO"
+        safe_write_line(f"  - {item['path']} (table={item['table']}, rules={rules})")
+        safe_write_line(f"    R1 Expand  : {item['release_1_expand']['app_action']}")
+        safe_write_line(f"    R2 Migrate : {item['release_2_migrate']['parity_verify_sql']}")
+        safe_write_line(f"    R3 Contract: {item['release_3_contract']['goal']}")
+
+
+def _handle_pg_plan(args: Any) -> int:
+    output_format = _resolve_format(args)
+    repo_dir = _ensure_repo_dir(args.target)
+    scan = scan_repository(repo_dir)
+    plans = build_pg_plan(repo_dir, scan)
+    verdict = "WARN" if plans else "PASS"
+    summary = {
+        "repo_name": scan.repo_name,
+        "engine": "postgresql",
+        "sql_files": scan.database_signals.sql_file_count,
+        "migration_files": scan.database_signals.migration_file_count,
+        "blueprints": len(plans),
+    }
+    if output_format == "json":
+        write_json_envelope("pg-plan", verdict, summary, plans)
+    elif output_format == "ndjson":
+        stream_ndjson_records("pg-plan", verdict, plans)
+    else:
+        _render_pg_plan_text(scan.repo_name, plans)
+    return EXIT_FAIL if (args.strict and verdict != "PASS") else EXIT_OK
+
+
+def _validate_verify_args(args: Any) -> tuple[bool, bool]:
+    has_snapshots = bool(args.before or args.after)
+    has_pg = bool(args.pg_dsn or args.pg_sql)
+    if not has_snapshots and not has_pg:
+        raise CliRuntimeError(
+            "VERIFY_INPUT_REQUIRED",
+            "--before/--after 또는 --pg-dsn/--pg-sql 중 하나 이상을 지정해야 합니다.",
+            f"예: '{TOOL_NAME} verify --before before.json --after after.json --json'",
+            exit_code=EXIT_USAGE,
+        )
+    if has_snapshots and (not args.before or not args.after):
+        raise CliRuntimeError(
+            "VERIFY_SNAPSHOT_PAIR_REQUIRED",
+            "--before와 --after는 함께 지정해야 합니다.",
+            "리팩토링 전후 scan --json 스냅샷 두 파일을 모두 전달하십시오.",
+            exit_code=EXIT_USAGE,
+        )
+    if has_pg and (not args.pg_dsn or not args.pg_sql):
+        raise CliRuntimeError(
+            "PG_VERIFY_ARGS_REQUIRED",
+            "--pg-dsn과 --pg-sql은 함께 지정해야 합니다.",
+            "로컬 테스트 PostgreSQL DSN과 검증 대상 마이그레이션 SQL 경로를 함께 전달하십시오.",
+            exit_code=EXIT_USAGE,
+        )
+    return has_snapshots, has_pg
+
+
+def _summarize_verify_checks(
+    checks: list[dict[str, Any]],
+    repo_label: str,
+) -> tuple[str, dict[str, Any]]:
+    fail_count = sum(1 for item in checks if item["status"] == "FAIL")
+    warn_count = sum(1 for item in checks if item["status"] == "WARN")
+    pass_count = sum(1 for item in checks if item["status"] == "PASS")
+    verdict = "FAIL" if fail_count > 0 else ("WARN" if warn_count > 0 else "PASS")
+    summary = {
+        "repo_name": repo_label,
+        "checks": len(checks),
+        "pass": pass_count,
+        "warn": warn_count,
+        "fail": fail_count,
+    }
+    return verdict, summary
+
+
+def _execute_verify_modes(args: Any) -> tuple[str, dict[str, Any], list[dict[str, Any]], str]:
+    has_snapshots, has_pg = _validate_verify_args(args)
+    checks: list[dict[str, Any]] = []
+    repo_label = "postgresql"
+    if has_snapshots:
+        before = load_scan_snapshot(args.before)
+        after = load_scan_snapshot(args.after)
+        repo_label = after.repo_name
+        _, _, snapshot_checks = verify_refactoring(
+            before, after, test_command=args.test_cmd, cwd=args.cwd, timeout=args.timeout
+        )
+        checks.extend(snapshot_checks)
+    if has_pg:
+        _, _, pg_checks = run_pg_catalog_verification(
+            args.pg_dsn,
+            args.pg_sql,
+            compat_old_sql=args.pg_compat_old,
+            compat_new_sql=args.pg_compat_new,
+            allow_nonlocal=args.pg_allow_nonlocal,
+            timeout=args.timeout,
+        )
+        checks.extend(pg_checks)
+    verdict, summary = _summarize_verify_checks(checks, repo_label)
+    return verdict, summary, checks, repo_label
+
+
 def _handle_verify(args: Any) -> int:
     output_format = _resolve_format(args)
-    before = load_scan_snapshot(args.before)
-    after = load_scan_snapshot(args.after)
-    verdict, summary, checks = verify_refactoring(
-        before, after, test_command=args.test_cmd, cwd=args.cwd, timeout=args.timeout
-    )
+    verdict, summary, checks, repo_label = _execute_verify_modes(args)
     if output_format == "json":
         write_json_envelope("verify", verdict, summary, checks)
     elif output_format == "ndjson":
         stream_ndjson_records("verify", verdict, checks)
     else:
         safe_write_line(
-            f"[{TOOL_NAME} verify] repo={after.repo_name} verdict={verdict} "
+            f"[{TOOL_NAME} verify] repo={repo_label} verdict={verdict} "
             f"pass={summary['pass']} warn={summary['warn']} fail={summary['fail']}"
         )
         for check in checks:
@@ -636,6 +748,7 @@ def _dispatch_command(args: Any) -> int:
         "catalog": _handle_catalog,
         "scan": _handle_scan,
         "select": _handle_select,
+        "pg-plan": _handle_pg_plan,
         "advise": _handle_advise,
         "verify": _handle_verify,
     }

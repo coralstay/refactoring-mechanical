@@ -33,7 +33,7 @@ updated_date: '2026-12-20'
 | **`safety-net`** | `SAFE-01` ~ `SAFE-04` | 4 | 테스트 부재 시 특성화 테스트·이음새·DB 마이그레이션 샌드박스 + **0단계 측정·커버리지·정적·실측 도구 선행 구축(`SAFE-04`)** |
 | **`hygiene`** | `HYG-01` ~ `HYG-03` | 3 | 포맷·임포트 정규화, 죽은 코드 제거, 정적 린터 안전 자동 수정 |
 | **`structural`** | `STR-01` ~ `STR-16` | 16 | 보호 절, 긴 함수·모듈 분리, 매개변수 객체, 다형성 치환 + C/C++·Java/Kotlin·JS/TS·Shell·IaC + **React/Next.js(`STR-11`) · HTML/CSS(`STR-12`) · C#/Blazor(`STR-13`) · Swift(`STR-14`) · FastAPI(`STR-15`) · Spring Boot(`STR-16`)** |
-| **`database`** | `DB-01` ~ `DB-04` | 4 | SQL 및 Alembic 락-안전 DDL 가드(`lock_timeout`/`CONCURRENTLY`/`squawk`), `Expand-Migrate-Contract` 무중단 테이블/컬럼 변경(`pgroll`/`gh-ost`), `NOT VALID`->`VALIDATE` 제약 강화, SQL 안티패턴 치환 |
+| **`database`** | `DB-01` ~ `DB-04` | 4 | **PostgreSQL 단일 고정** `PG-01`~`PG-10` 락-안전 DDL 가드(`lock_timeout`/`CONCURRENTLY`/`squawk`), `pg-plan` 3-릴리스 `Expand-Migrate-Contract` 청사진, `NOT VALID`->`VALIDATE` 제약 강화, 로컬 PostgreSQL `relfilenode`·이중 호환 실측 게이트 |
 
 ## 3. 대규모 언어 모델 협업 파이프 프로토콜 (`A안`)
 
