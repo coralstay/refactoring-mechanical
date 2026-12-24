@@ -18,7 +18,7 @@ updated_date: '2026-12-20'
 - **소개**: **기계적 리팩토링(Mechanical Refactoring) 전용** 무의존성 Python 3.9+ 명령줄 인터페이스입니다. 외부 행위를 100% 보존하는 구조·위생·안전망·PostgreSQL 락 안전 변환만 다루며, 비즈니스 규칙·경계 컨텍스트를 바꾸는 **도메인 리팩토링(Domain Refactoring)과는 반드시 구분해 분리 사용**합니다(`Python(FastAPI·Alembic)`, `C`, `C++`, `Java(Spring Boot)`, `Kotlin`, `JavaScript`, `TypeScript(React·Next.js)`, `HTML/CSS`, `C#/Blazor`, `Swift`, `PostgreSQL SQL`, `POSIX Shell`, `HCL/YAML` 13개 언어군 · 8개 프레임워크 지원).
 - **실측 · 특징**: 시스템 Python 3.9 이상 표준 라이브러리 전용(외부 의존성 0개 · 네트워크/API 직접 호출 0건), **0~4단계 순서 강제 세션 상태 머신**(`.refactoring-mechanical/session.json` · `SHA-256` 산출물 봉인 · `STEP_ORDER_VIOLATION` 차단 · `--stateless` 읽기 전용 진단), 0단계 `preflight`(`L0`~`L3`) 모노레포 다중 기준선 테스트 실행, **PostgreSQL 단일 고정** 정적 규칙(`PG-01`~`PG-10`)·3-릴리스 순서 잠금(`expand->migrate->contract`)·`relfilenode` 실측 게이트, 13개 언어군 · 8개 프레임워크 · 27종 전략, `CLI-01`~`CLI-09` 및 `AE-01`~`AE-09` 규격 준수.
 - **설치 · CLI**: `./refactoring-mechanical.py` (`preflight`, `catalog`, `scan`, `select`, `pg-plan`, `advise`, `verify`, `session`) · [`schemas/`](schemas/) 도메인 계약 6종 · [`references/`](references/README.md) 워크스페이스 규칙 정본 12종 + 독트리 자료 3종
-- **설계 · 운영 문서**: [상세 아키텍처 · 운영 가이드 (`docs/GUIDE.md`)](docs/GUIDE.md) · [보안 · 파이프 경계 (`docs/security-boundary.md`)](docs/security-boundary.md) · [통합 도움말 · 입출력 규격 (`references/cli-standards/03-unified-help-and-io-spec.md`)](references/cli-standards/03-unified-help-and-io-spec.md) · [전체 문서 색인 (`docs/README.md`)](docs/README.md)
+- **설계 · 운영 문서**: [상세 아키텍처 · 운영 가이드 (`docs/GUIDE.md`)](docs/GUIDE.md) · [보안 · 파이프 경계 (`docs/security-boundary.md`)](docs/security-boundary.md) · [통합 도움말 · 입출력 규격 (`references/cli-standards/03-unified-help-and-io-spec.md`)](references/cli-standards/03-unified-help-and-io-spec.md) · [전체 문서 색인 (`docs/README.md`)](docs/README.md) · [기술 스택 7종 추적 허브](docs/tech-stack/README.md)
 - **실측 · 근거**: [표준 검증 리포트 (`docs/docsync/VERIFICATION.md`)](docs/docsync/VERIFICATION.md) · [단일 사실 원장 (`docs/docsync/facts.v1.json`)](docs/docsync/facts.v1.json) · [참고 정본 (`references/README.md`)](references/README.md) · [`LICENSE`](LICENSE)
 
 ---
@@ -131,6 +131,7 @@ ruff check . && source-header lint --strict . && docsync check . --strict
 | **명령줄 규칙 정본 · 출처** | [`references/README.md`](references/README.md) | 기존 CLI 표준·루브릭 12종 미러 및 독트리·서비스 다언어·DB 테이블 리팩토링 근거 |
 | **도메인 JSON 스키마** | [`schemas/`](schemas/) | `refactor-preflight.v1`, `refactor-scan.v1`, `refactor-selection.v1`, `refactor-pg-plan.v1`, `refactor-advisor.v1`, `refactor-session.v1` 스키마 6종 |
 | **표준 검증 리포트** | [`docs/docsync/VERIFICATION.md`](docs/docsync/VERIFICATION.md) | `docsync` 단일 사실 원장 기반 결정론 검증 요약 |
+| **기술 스택 추적 허브** | [`docs/tech-stack/README.md`](docs/tech-stack/README.md) | 7종 기술 스택·공식 문서·표준/오픈소스 추적 지도 |
 
 ---
 
